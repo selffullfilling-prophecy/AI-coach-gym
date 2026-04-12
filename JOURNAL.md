@@ -1,4 +1,4 @@
-### Tuần 1 — 03/04/2026
+### Tuần 1 — 03/04/2026 - 05/04/2026
 
 **Thành viên:** Lê Hoàng Long, Lê Hồng Anh, Hoàng Đức Hưng
 
@@ -22,7 +22,7 @@
 #### Kế hoạch tuần tới
 - Xác định rõ bài toán, nghiên cứu người dùng và thiết kế kiến trúc hệ thống.
 
-### Tuần 2 - 06/04/2026
+### Tuần 2 - 06/04/2026 - 12/04/2026
 
 **Thành viên:** Lê Hoàng Long, Lê Hồng Anh, Hoàng Đức Hưng
 
