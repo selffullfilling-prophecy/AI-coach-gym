@@ -1,0 +1,4 @@
+- **Tên dự án:** Huấn luyện viên thể thao AI thông qua phân tích video.
+- **Mục tiêu:** Giải quyết vấn đề thiếu hướng dẫn cá nhân hóa cho sinh viên thể thao trong việc nhận diện và điều chỉnh các động tác thực hiện bài quyền Taekwondo chưa chuẩn so với video mẫu chuyên nghiệp.       
+- **Yêu cầu nghiệp vụ:** Ứng dụng di động (Mobile App) ứng dụng AI/Computer Vision để phân tích video, so sánh với dữ liệu mẫu chuyên nghiệp, và cung cấp phản hồi tinh chỉnh trực quan bao gồm phần trăm độ lệch giữa video của người dùng và video mẫu, và video overlay để người dùng dễ dàng nhận biết lỗi sai. 
+- **Tech stack:** mediapipe, blazepose, biomechanics analysis, video overlay engine, streamlit, Python 3.14
