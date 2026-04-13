@@ -1,160 +1,108 @@
+import math
 from abc import ABC, abstractmethod
-from datetime import datetime
-import json
 
 # =========================================================================
 # 1. TÍNH TRỪU TƯỢNG (ABSTRACTION)
 # =========================================================================
-# Lớp SmartDevice đóng vai trò là một "Concept" chung cho tất cả thiết bị.
-# Không ai có thể tạo ra một "Thiết bị thông minh" chung chung mà phải là một loại cụ thể.
-class SmartDevice(ABC):
-    def __init__(self, device_id: str, name: str, brand: str):
-        self._device_id = device_id      # Protected attribute
-        self._name = name                # Protected attribute
-        self._brand = brand              # Protected attribute
-        self._is_on = False              # Trạng thái thiết bị
-        self._creation_time = datetime.now()
-
+class MLMetric(ABC):
+    """Lớp trừu tượng định nghĩa các chuẩn đo lường trong Machine Learning."""
+    
     @abstractmethod
-    def toggle_power(self):
-        """Mọi thiết bị đều phải có khả năng bật/tắt nhưng cách thực hiện khác nhau."""
+    def calculate(self, y_true, y_pred):
+        """Phương thức bắt buộc phải triển khai để tính toán giá trị."""
         pass
 
     @abstractmethod
-    def get_status(self) -> str:
-        """Trả về trạng thái chi tiết của thiết bị dưới dạng văn bản."""
+    def get_name(self):
+        """Trả về tên của độ đo."""
         pass
-
-    @abstractmethod
-    def run_diagnostic(self):
-        """Kiểm tra sức khỏe thiết bị."""
-        pass
-
-    # Phương thức cụ thể dùng chung cho tất cả
-    def get_info(self):
-        return f"[{self._device_id}] {self._name} (Hãng: {self._brand})"
 
 
 # =========================================================================
 # 2. TÍNH KẾ THỪA (INHERITANCE) & 3. TÍNH ĐÓNG GÓI (ENCAPSULATION)
 # =========================================================================
 
-class LightingSystem(SmartDevice):
-    def __init__(self, device_id: str, name: str, brand: str, brightness: int = 50):
-        super().__init__(device_id, name, brand)
-        # Đóng gói: brightness được giới hạn từ 0-100
-        self.__brightness = brightness 
-        self.__color_temp = 4000  # Kelvin (Ánh sáng trung tính)
+class LossMetric(MLMetric):
+    """Lớp cơ sở cho các hàm mất mát (Loss Functions)."""
+    def __init__(self):
+        # Đóng gói: Lưu trữ lịch sử tính toán (private)
+        self.__history = []
 
-    def toggle_power(self):
-        self._is_on = not self._is_on
-        status = "BẬT" if self._is_on else "TẮT"
-        print(f"Đèn '{self._name}' đã chuyển sang trạng thái: {status}")
+    def _save_to_history(self, value):
+        self.__history.append(value)
 
-    def adjust_brightness(self, level: int):
-        if 0 <= level <= 100:
-            self.__brightness = level
-            print(f"Đã điều chỉnh độ sáng đèn '{self._name}' thành {level}%")
-        else:
-            print("Lỗi: Độ sáng phải nằm trong khoảng 0-100.")
-
-    def get_status(self) -> str:
-        pwr = "ON" if self._is_on else "OFF"
-        return f"Đèn: {pwr} | Độ sáng: {self.__brightness}% | Màu sắc: {self.__color_temp}K"
-
-    def run_diagnostic(self):
-        print(f"--- Đang kiểm tra hệ thống đèn {self._name} ---")
-        print("- Kiểm tra bóng LED: OK")
-        print("- Kiểm tra kết nối Zigbee: OK")
+    def get_history(self):
+        return self.__history
 
 
-class ClimateControl(SmartDevice):
-    def __init__(self, device_id: str, name: str, brand: str):
-        super().__init__(device_id, name, brand)
-        self.__target_temp = 24.0
-        self.__current_temp = 28.5
-        self.__mode = "Cool"
+class MSE(LossMetric):
+    """Mean Squared Error (Sai số bình phương trung bình)."""
+    def get_name(self):
+        return "Mean Squared Error (MSE)"
 
-    def toggle_power(self):
-        self._is_on = not self._is_on
-        action = "khởi động" if self._is_on else "ngừng hoạt động"
-        print(f"Hệ thống điều hòa {self._name} đang {action}...")
-
-    def set_temperature(self, temp: float):
-        if 16.0 <= temp <= 30.0:
-            self.__target_temp = temp
-            print(f"Nhiệt độ mục tiêu đặt thành: {temp}°C")
-        else:
-            print("Cảnh báo: Nhiệt độ ngoài phạm vi hoạt động (16-30°C)")
-
-    def get_status(self) -> str:
-        state = "CHẠY" if self._is_on else "DỪNG"
-        return f"Điều hòa: {state} | Hiện tại: {self.__current_temp}°C | Mục tiêu: {self.__target_temp}°C"
-
-    def run_diagnostic(self):
-        print(f"--- Đang kiểm tra điều hòa {self._name} ---")
-        print("- Kiểm tra máy nén: Hoạt động tốt")
-        print("- Lọc gió: Cần vệ sinh sau 30 ngày")
+    def calculate(self, y_true, y_pred):
+        if len(y_true) != len(y_pred):
+            raise ValueError("Độ dài hai mảng phải bằng nhau.")
+        
+        n = len(y_true)
+        squared_errors = [(y_t - y_p) ** 2 for y_t, y_p in zip(y_true, y_pred)]
+        mse_value = sum(squared_errors) / n
+        
+        self._save_to_history(mse_value)
+        return mse_value
 
 
-class SecurityCamera(SmartDevice):
-    def __init__(self, device_id: str, name: str, brand: str):
-        super().__init__(device_id, name, brand)
-        self.__is_recording = False
-        self.__storage_used = "45GB / 128GB"
-        self.__secure_key = "SECURE_HASH_9912" # Thông tin nhạy cảm được đóng gói
+class MAE(LossMetric):
+    """Mean Absolute Error (Sai số tuyệt đối trung bình)."""
+    def get_name(self):
+        return "Mean Absolute Error (MAE)"
 
-    def toggle_power(self):
-        if not self._is_on:
-            print(f"Camera {self._name} đang quét môi trường và kích hoạt bảo mật...")
-            self._is_on = True
-            self.__is_recording = True
-        else:
-            print(f"Camera {self._name} đang tắt và lưu trữ dữ liệu cuối...")
-            self._is_on = False
-            self.__is_recording = False
+    def calculate(self, y_true, y_pred):
+        if len(y_true) != len(y_pred):
+            raise ValueError("Độ dài hai mảng phải bằng nhau.")
+        
+        n = len(y_true)
+        absolute_errors = [abs(y_t - y_p) for y_t, y_p in zip(y_true, y_pred)]
+        mae_value = sum(absolute_errors) / n
+        
+        self._save_to_history(mae_value)
+        return mae_value
 
-    def get_status(self) -> str:
-        rec = "ĐANG GHI" if self.__is_recording else "NGỪNG"
-        return f"Camera: {rec} | Dung lượng: {self.__storage_used}"
 
-    def run_diagnostic(self):
-        print(f"--- Đang phân tích camera {self._name} ---")
-        print("- Cảm biến hồng ngoại: Hoạt động")
-        print("- Kết nối máy chủ lưu trữ: Ổn định (Ping 20ms)")
+class DistanceMetric(MLMetric):
+    """Lớp cơ sở cho các độ đo khoảng cách."""
+    def get_name(self):
+        return "Khoảng cách cơ bản"
+
+    def calculate(self, point1, point2):
+        pass
+
+
+class EuclideanDistance(DistanceMetric):
+    """Tính khoảng cách Euclid giữa hai điểm (vector)."""
+    def get_name(self):
+        return "Euclidean Distance"
+
+    def calculate(self, p1, p2):
+        if len(p1) != len(p2):
+            raise ValueError("Hai vector phải có cùng số chiều.")
+        
+        squared_diff = [(a - b) ** 2 for a, b in zip(p1, p2)]
+        distance = math.sqrt(sum(squared_diff))
+        return distance
+
 
 # =========================================================================
-# 4. TÍNH ĐA HÌNH (POLYMORPHISM) & QUẢN LÝ TỔNG THỂ
+# 4. TÍNH ĐA HÌNH (POLYMORPHISM)
 # =========================================================================
 
-class SmartHomeHub:
-    """Lớp quản lý đóng vai trò như bộ não điều khiển mọi thiết bị."""
-    def __init__(self, home_name: str):
-        self.home_name = home_name
-        self.__devices = [] # Danh sách chứa các thiết bị (Đa hình)
-
-    def add_device(self, device: SmartDevice):
-        self.__devices.append(device)
-        print(f"Đã thêm thiết bị mới vào nhà: {device.get_info()}")
-
-    def show_all_devices(self):
-        print(f"\n--- DANH SÁCH THIẾT BỊ TRONG NHÀ: {self.home_name} ---")
-        for idx, dev in enumerate(self.__devices, 1):
-            # Tính đa hình thể hiện ở việc gọi cùng một phương thức get_status()
-            # nhưng mỗi lớp con trả về kết quả định dạng khác nhau.
-            print(f"{idx}. {dev.get_info()}")
-            print(f"   Trạng thái: {dev.get_status()}")
-
-    def maintenance_mode(self):
-        print("\n--- BẮT ĐẦU CHẾ ĐỘ BẢO TRÌ TOÀN HỆ THỐNG ---")
-        for dev in self.__devices:
-            dev.run_diagnostic()
-
-    def turn_off_everything(self):
-        print("\n--- ĐANG TẮT TẤT CẢ THIẾT BỊ ĐỂ TIẾT KIỆM ĐIỆN ---")
-        for dev in self.__devices:
-            if dev._is_on:
-                dev.toggle_power()
+def print_metric_result(metric: MLMetric, data1, data2):
+    """Hàm minh họa tính đa hình: Chấp nhận bất kỳ object nào kế thừa từ MLMetric."""
+    result = metric.calculate(data1, data2)
+    print(f"--- {metric.get_name()} ---")
+    print(f"Dữ liệu 1: {data1}")
+    print(f"Dữ liệu 2: {data2}")
+    print(f"Kết quả: {result:.4f}\n")
 
 
 # =========================================================================
@@ -163,39 +111,33 @@ class SmartHomeHub:
 
 if __name__ == "__main__":
     print("==============================================================")
-    print("      HỆ THỐNG QUẢN LÝ NHÀ THÔNG MINH - SMART HOME 4.0        ")
+    print("      MÔ PHỎNG CÁC PHÉP TOÁN MACHINE LEARNING CƠ BẢN          ")
     print("==============================================================")
 
-    # Khởi tạo trung tâm điều khiển
-    my_hub = SmartHomeHub("Biệt thự VinUni")
+    # 1. Kiểm tra các hàm Loss (Dành cho Regression)
+    actual    = [3.0, -0.5, 2.0, 7.0]
+    predicted = [2.5, 0.0, 2.1, 7.8]
 
-    # Tạo các thiết bị (Demonstrating objects of different subclasses)
-    living_room_light = LightingSystem("LGT001", "Đèn Phòng Khách", "Philips Hue", 80)
-    bedroom_ac = ClimateControl("AC992", "Điều hòa Phòng Ngủ", "Daikin")
-    front_door_cam = SecurityCamera("CAM404", "Camera Cửa Trước", "Xiaomi")
+    mse_calc = MSE()
+    mae_calc = MAE()
 
-    # Thêm vào hệ thống
-    my_hub.add_device(living_room_light)
-    my_hub.add_device(bedroom_ac)
-    my_hub.add_device(front_door_cam)
+    print_metric_result(mse_calc, actual, predicted)
+    print_metric_result(mae_calc, actual, predicted)
 
-    # Thao tác điều khiển
-    print("\n--- Thao tác người dùng ---")
-    living_room_light.toggle_power()
-    living_room_light.adjust_brightness(100)
+    # 2. Kiểm tra khoảng cách (Dành cho Clustering/KNN)
+    vector_a = [1, 2, 3]
+    vector_b = [4, 5, 6]
+
+    euclid_calc = EuclideanDistance()
+    print_metric_result(euclid_calc, vector_a, vector_b)
+
+    # 3. Minh họa tính Đóng gói: Xem lịch sử của MSE
+    # Giả sử ta tính MSE thêm một lần nữa với dữ liệu khác
+    mse_calc.calculate([10, 20], [11, 19])
     
-    bedroom_ac.toggle_power()
-    bedroom_ac.set_temperature(22.5)
-    
-    # Hiển thị trạng thái đa hình
-    my_hub.show_all_devices()
-
-    # Chạy bảo trì
-    my_hub.maintenance_mode()
-
-    # Tắt tất cả
-    my_hub.turn_off_everything()
+    print("--- Lịch sử các giá trị MSE đã tính toán ---")
+    print(f"Lịch sử: {mse_calc.get_history()}")
 
     print("\n==============================================================")
-    print("              HỆ THỐNG ĐÃ SẴN SÀNG VÀ BẢO MẬT                 ")
+    print("              HOÀN THÀNH DEMO ML MATH TOOLS                   ")
     print("==============================================================")
