@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import subprocess
+import argparse
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
@@ -20,8 +21,11 @@ def git(cmd):
         return ""
 
 
-def detect_tool(data: dict) -> str:
+def detect_tool(data: dict, arg_tool: str = None) -> str:
     """Detect which AI tool sent this hook event."""
+    if arg_tool:
+        return arg_tool.lower()
+
     tool_env = os.environ.get("AI_TOOL_NAME", "").lower()
     if tool_env:
         return tool_env
@@ -133,6 +137,10 @@ def normalize(data: dict, tool: str) -> dict | None:
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Shared AI hook logger")
+    parser.add_argument("--tool", help="Specify the AI tool name")
+    args, unknown = parser.parse_known_args()
+
     raw = sys.stdin.read().strip()
     if not raw:
         sys.exit(0)
@@ -142,7 +150,7 @@ def main():
     except json.JSONDecodeError:
         sys.exit(0)
 
-    tool = detect_tool(data)
+    tool = detect_tool(data, arg_tool=args.tool)
     entry = normalize(data, tool)
     if not entry:
         sys.exit(0)

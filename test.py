@@ -1,14 +1,28 @@
-def tinh_tong(a, b):
-    """Hàm tính tổng hai số."""
-    return a + b
+def factorial(n):
+    """Return n! using recursion."""
+    if n < 0:
+        raise ValueError("factorial is undefined for negative integers")
+    if n in (0, 1):
+        return 1
+    return n * factorial(n - 1)
+
+
+def fibonacci(n):
+    """Return the nth Fibonacci number using recursion."""
+    if n <= 0:
+        return 0
+    if n == 1:
+        return 1
+    return fibonacci(n - 1) + fibonacci(n - 2)
+
 
 if __name__ == "__main__":
-    # Ví dụ sử dụng
-    num1 = 10.5
-    num2 = 20.2
-    
-    ket_qua = tinh_tong(num1, num2)
-    
-    print(f"Số thứ nhất: {num1}")
-    print(f"Số thứ hai: {num2}")
-    print(f"Tổng hai số là: {ket_qua}")
+    number = 5
+    print(f"Factorial of {number}: {factorial(number)}")
+
+    steps = 10
+    print(f"First {steps} Fibonacci numbers:")
+    for i in range(steps):
+        print(fibonacci(i), end=" ")
+    print()
+
