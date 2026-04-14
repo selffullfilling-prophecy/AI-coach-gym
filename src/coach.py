@@ -44,7 +44,8 @@ Dữ liệu phân tích kỹ thuật học viên:
 Dựa trên dữ liệu trên, hãy đưa ra:
 1. Nhận xét tổng quát về bài thực hiện.
 2. 2-3 điểm cụ thể nhất cần sửa đổi ngay lập tức để tăng độ chính xác so với video mẫu.
-3. Một lời khuyên về cách tập luyện để cải thiện sự ổn định.
+3. Đề xuất 1-2 bài tập bổ trợ cụ thể để khắc phục các lỗi lớn nhất (ghi rõ thời lượng tập luyện ví dụ: 10-15 phút mỗi ngày trong 1 tuần).
+4. Một lời khuyên ngắn gọn để giữ vững tinh thần tập luyện.
 """
 
     try:
