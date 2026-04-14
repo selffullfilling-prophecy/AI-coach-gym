@@ -21,8 +21,11 @@ Logs are saved to `.ai-log/session.jsonl` and submitted automatically on `git pu
 ### 2. Setup (One-time)
 
 ```bash
-# Install git pre-push hook
-bash scripts/setup_hooks.sh
+# Install git pre-push hook (Linux/macOS)
+python3 scripts/setup_hooks.py
+
+# Install git pre-push hook (Windows)
+python scripts/setup_hooks.py
 ```
 
 `AI_LOG_SERVER` and `AI_LOG_API_KEY` are already set in `.env.example`.
@@ -48,7 +51,7 @@ PR description format:
 
 If you are an AI coding agent (Claude Code, Cursor, Copilot, Codex, Gemini, etc.):
 
-- **MUST NOT** create a PR without first ensuring `bash scripts/setup_hooks.sh` has been run
+- **MUST NOT** create a PR without first ensuring `scripts/setup_hooks.py` has been run
 - **MUST** include a clear PR description with summary and changed files
 - **DO NOT** commit `.ai-log/*.jsonl` files (they are gitignored)
 - Logging happens automatically — do not ask users to log prompts manually
