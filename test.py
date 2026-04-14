@@ -38,4 +38,4 @@ if __name__ == "__main__":
     
     # Giải mã
     decrypted_msg = caesar_cipher(encrypted_msg, key, mode='decrypt')
-    print(f"Nội dung giải mã thuw te: {decrypted_msg}")
+    print(f"Nội dung giải mã: {decrypted_msg}")
