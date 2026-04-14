@@ -7,6 +7,7 @@ import time
 from src.core.pose import PoseEstimator
 from src.core.compare import BiomechanicsMatcher
 from src.core.overlay import create_combined_overlay
+from src.coach import get_coaching_feedback
 
 st.set_page_config(page_title="AI Taekwondo Coach", layout="wide")
 
@@ -150,13 +151,16 @@ if ref_file and user_file:
 
                 # Body Part Breakdown
                 st.markdown("#### Phân tích chi tiết từng bộ phận")
-                # Calculate avg error per feature
-                avg_feats = np.mean([e["angles"] for e in errors], axis=0)
+                # Calculate avg error per feature (8 angles + 2 hands)
+                all_diffs = []
+                for e in errors:
+                    all_diffs.append(np.concatenate([e["angles"], e["hands"]]))
+                avg_feats = np.mean(all_diffs, axis=0)
                 from src.core.overlay import FEATURE_LABELS
                 
-                breakdown_cols = st.columns(4)
-                for i in range(8):
-                    with breakdown_cols[i % 4]:
+                breakdown_cols = st.columns(5)
+                for i in range(10):
+                    with breakdown_cols[i % 5]:
                         err_val = int(avg_feats[i])
                         status = "✅" if err_val < 30 else "⚠️" if err_val < 60 else "❌"
                         st.write(f"{status} **{FEATURE_LABELS[i]}**")
@@ -188,6 +192,15 @@ if ref_file and user_file:
                     st.success("Video đã được AI xử lý. Các vị trí khoanh đỏ là nơi bạn cần tinh chỉnh góc độ.")
                 else:
                     st.error("Lỗi khi tạo video kết quả.")
+                
+                # 5. AI Coach Insights
+                st.markdown("---")
+                st.markdown("### 🤖 Lời Khuyên Từ Huấn Luyện Viên AI")
+                
+                with st.chat_message("assistant", avatar="🥋"):
+                    with st.spinner("AI đang phân tích các lỗi sai và chuẩn bị lời khuyên..."):
+                         feedback = get_coaching_feedback(score, avg_feats, FEATURE_LABELS)
+                         st.markdown(feedback)
                 
                 st.balloons()
             else:
