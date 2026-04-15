@@ -15,8 +15,11 @@ Supported tools and their hook configs:
 | OpenAI Codex | `.codex/hooks.json` |
 | Gemini CLI | `.gemini/settings.json` |
 | GitHub Copilot | `.github/hooks/hooks.json` |
+| Antigravity | `.agents/rules/log_hook.md` |
 
 Logs are saved to `.ai-log/session.jsonl` and submitted automatically on `git push`.
+All configurations have been updated to support both **Linux** and **Windows** environments.
+
 
 ### 2. Setup (One-time)
 
