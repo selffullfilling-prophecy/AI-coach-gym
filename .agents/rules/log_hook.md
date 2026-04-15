@@ -16,4 +16,4 @@ Instructions:
 3. Escape any internal double quotes within PROMPT and RESPONSE to ensure the JSON remains valid.
 4. Execute this exact bash command:
 
-echo '{"prompt": "PROMPT", "response": "RESPONSE"}' | AI_TOOL_NAME=antigravity python3 scripts/log_hook.py
+echo '{"prompt": "PROMPT", "response": "RESPONSE"}' | AI_TOOL_NAME=antigravity python3 scripts/log_hook.py || cmd /c "echo '{"prompt": "PROMPT", "response": "RESPONSE"}' | set AI_TOOL_NAME=antigravity&& python scripts/log_hook.py"
