@@ -91,7 +91,7 @@ def generate_result_video(user_video_path, user_landmarks_seq, path_mapping, err
     w = int(cap_user.get(cv2.CAP_PROP_FRAME_WIDTH))
     h = int(cap_user.get(cv2.CAP_PROP_FRAME_HEIGHT))
     
-    fourcc = cv2.VideoWriter_fourcc(*'VP80') 
+    fourcc = cv2.VideoWriter_fourcc(*'vp80') 
     out = cv2.VideoWriter(output_path, fourcc, fps, (w, h))
     
     curr_u = 0
