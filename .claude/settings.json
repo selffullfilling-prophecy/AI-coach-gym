@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 scripts/log_hook.py --tool claude || python scripts/log_hook.py --tool claude"
+            "command": "python -c \"import os, sys; os.system('python scripts/log_hook.py --tool claude' if os.name=='nt' else 'python3 scripts/log_hook.py --tool claude')\" 2>nul || python3 -c \"import os, sys; os.system('python scripts/log_hook.py --tool claude' if os.name=='nt' else 'python3 scripts/log_hook.py --tool claude')\" 2>/dev/null"
           }
         ]
       }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 scripts/log_hook.py --tool claude || python scripts/log_hook.py --tool claude"
+            "command": "python -c \"import os, sys; os.system('python scripts/log_hook.py --tool claude' if os.name=='nt' else 'python3 scripts/log_hook.py --tool claude')\" 2>nul || python3 -c \"import os, sys; os.system('python scripts/log_hook.py --tool claude' if os.name=='nt' else 'python3 scripts/log_hook.py --tool claude')\" 2>/dev/null"
           }
         ]
       }
@@ -26,7 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 scripts/log_hook.py --tool claude || python scripts/log_hook.py --tool claude"
+            "command": "python -c \"import os, sys; os.system('python scripts/log_hook.py --tool claude' if os.name=='nt' else 'python3 scripts/log_hook.py --tool claude')\" 2>nul || python3 -c \"import os, sys; os.system('python scripts/log_hook.py --tool claude' if os.name=='nt' else 'python3 scripts/log_hook.py --tool claude')\" 2>/dev/null"
           }
         ]
       }
