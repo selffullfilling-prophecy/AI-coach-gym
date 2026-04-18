@@ -6,4 +6,4 @@ scipy
 fastdtw
 httpx
 python-dotenv
-openai
+google-genai
