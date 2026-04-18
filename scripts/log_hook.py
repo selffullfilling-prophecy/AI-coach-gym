@@ -17,6 +17,54 @@ from pathlib import Path
 # Vietnam timezone (used by existing logs)
 VN_TZ = timezone(timedelta(hours=7))
 
+# Typical artifacts when UTF-8 bytes are decoded with a legacy codepage first.
+MOJIBAKE_TOKENS = ('Ã', 'Â', 'Ä', 'Å', 'Æ', 'â€', 'á»')
+
+
+def _mojibake_score(text: str) -> int:
+    return sum(text.count(token) for token in MOJIBAKE_TOKENS)
+
+
+def _fix_mojibake_text(value: str) -> str:
+    """Best-effort repair for common UTF-8 mojibake in Windows pipelines."""
+    if not isinstance(value, str) or not value:
+        return value
+
+    original_score = _mojibake_score(value)
+    if original_score == 0:
+        return value
+
+    best = value
+    best_score = original_score
+    for source_encoding in ('cp1252', 'latin-1'):
+        try:
+            candidate = value.encode(source_encoding).decode('utf-8')
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            continue
+
+        candidate_score = _mojibake_score(candidate)
+        if candidate_score < best_score:
+            best = candidate
+            best_score = candidate_score
+
+    return best
+
+
+def _read_stdin_text() -> str:
+    """Read stdin as bytes first to avoid locale-dependent mis-decoding."""
+    raw_bytes = sys.stdin.buffer.read()
+    if not raw_bytes:
+        return ''
+
+    for encoding in ('utf-8-sig', 'utf-8'):
+        try:
+            return raw_bytes.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+
+    # Last resort: decode with replacement to avoid crashing hooks.
+    return raw_bytes.decode('utf-8', errors='replace')
+
 
 def _get_git_metadata() -> dict:
     """Batch collect git metadata to reduce subprocess overhead."""
@@ -26,20 +74,25 @@ def _get_git_metadata() -> dict:
         'commit': 'unknown',
         'student': 'unknown'
     }
-    
+
     try:
         # Run all git commands in one go
         # 1. remote URL, 2. branch, 3. short commit, 4. email
         cmd = "git remote get-url origin && git rev-parse --abbrev-ref HEAD && git rev-parse --short HEAD && git config user.email"
-        output = subprocess.check_output(cmd, shell=True, text=True, stderr=subprocess.DEVNULL).strip().split('\n')
-        
-        if len(output) >= 1: metadata['repo'] = output[0].split('/')[-1].replace('.git', '')
-        if len(output) >= 2: metadata['branch'] = output[1]
-        if len(output) >= 3: metadata['commit'] = output[2]
-        if len(output) >= 4: metadata['student'] = output[3]
+        output = subprocess.check_output(
+            cmd, shell=True, text=True, stderr=subprocess.DEVNULL).strip().split('\n')
+
+        if len(output) >= 1:
+            metadata['repo'] = output[0].split('/')[-1].replace('.git', '')
+        if len(output) >= 2:
+            metadata['branch'] = output[1]
+        if len(output) >= 3:
+            metadata['commit'] = output[2]
+        if len(output) >= 4:
+            metadata['student'] = output[3]
     except Exception:
         pass
-        
+
     return metadata
 
 
@@ -47,8 +100,13 @@ def _write_entry(entry: dict) -> None:
     log_dir = Path(os.getenv('AI_LOG_DIR', '.ai-log'))
     log_dir.mkdir(exist_ok=True)
     log_file = log_dir / 'session.jsonl'
-    with open(log_file, 'a', encoding='utf-8') as f:
-        f.write(json.dumps(entry, ensure_ascii=False) + '\n')
+
+    try:
+        with open(log_file, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(entry, ensure_ascii=False) + '\n')
+    except Exception as e:
+        print(f"Error writing to log file: {e}")
+        raise
 
 
 def _make_entry(prompt: str, response: str, tool: str = 'manual') -> dict:
@@ -63,8 +121,8 @@ def _make_entry(prompt: str, response: str, tool: str = 'manual') -> dict:
         'branch': meta['branch'],
         'commit': meta['commit'],
         'student': meta['student'],
-        'prompt': prompt[:1000],
-        'response_summary': response[:500],
+        'prompt': _fix_mojibake_text(prompt)[:1000],
+        'response_summary': _fix_mojibake_text(response)[:500],
     }
 
 
@@ -72,15 +130,18 @@ def main() -> None:
     # 1️⃣ If two positional arguments are supplied, treat them as prompt/response.
     if len(sys.argv) == 3:
         prompt, response = sys.argv[1], sys.argv[2]
-        entry = _make_entry(prompt, response, os.getenv('AI_TOOL_NAME', 'manual'))
+        entry = _make_entry(
+            prompt, response, os.getenv('AI_TOOL_NAME', 'manual'))
         _write_entry(entry)
         print(json.dumps({'status': 'logged'}))
         return
 
     # 2️⃣ Otherwise read from stdin (piped JSON). If nothing comes in, exit silently.
-    raw = sys.stdin.read().strip()
+    raw = _read_stdin_text().strip()
     if not raw:
         sys.exit(0)
+
+    raw = _fix_mojibake_text(raw)
     try:
         data = json.loads(raw)
     except json.JSONDecodeError:
@@ -106,11 +167,12 @@ def main() -> None:
         'branch': meta['branch'],
         'commit': meta['commit'],
         'student': meta['student'],
-        'prompt': data.get('prompt', '')[:1000],
-        'response_summary': str(data.get('response', data.get('response_summary', '')))[:500],
+        'prompt': _fix_mojibake_text(str(data.get('prompt', '')))[:1000],
+        'response_summary': _fix_mojibake_text(str(data.get('response', data.get('response_summary', ''))))[:500],
     }
     _write_entry(entry)
     print(json.dumps({'status': 'logged'}))
+
 
 if __name__ == '__main__':
     main()
