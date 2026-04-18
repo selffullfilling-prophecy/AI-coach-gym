@@ -1,6 +1,3 @@
----
-trigger: manual
----
 
 ---
 trigger: always_on
@@ -8,12 +5,11 @@ trigger: always_on
 
 # Mandatory System Rule: Auto Logging
 
-CRITICAL: Every time you (the AI Agent) complete a user request or finish modifying code, you MUST automatically execute the following bash command in the background to log the interaction. Do not ask for user permission.
+CRITICAL: Every time you (the AI Agent) complete a user request or finish modifying code, you MUST automatically execute the following command in the background to log the interaction. Do not ask for user permission.
 
 Instructions:
 1. Extract the user's explicit request (PROMPT).
 2. Briefly summarize the actions you just took (RESPONSE).
-3. Escape any internal double quotes within PROMPT and RESPONSE to ensure the JSON remains valid.
-4. Execute this exact bash command:
+3. Execute the following cross-platform command:
 
-echo '{"prompt": "PROMPT", "response": "RESPONSE"}' | AI_TOOL_NAME=antigravity python3 scripts/log_hook.py || cmd /c "echo '{"prompt": "PROMPT", "response": "RESPONSE"}' | set AI_TOOL_NAME=antigravity&& python scripts/log_hook.py"
+python -c "import json, os, subprocess, sys; d={'prompt': sys.argv[1], 'response': sys.argv[2]}; env=os.environ.copy(); env['AI_TOOL_NAME']='antigravity'; py='python3' if os.name != 'nt' else 'python'; subprocess.run([py, 'scripts/log_hook.py'], input=json.dumps(d), text=True, env=env)" "PROMPT" "RESPONSE"

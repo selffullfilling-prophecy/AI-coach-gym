@@ -6,7 +6,7 @@
           {
             "name": "log-prompt",
             "type": "command",
-            "command": "python3 scripts/log_hook.py --tool gemini || python scripts/log_hook.py --tool gemini",
+            "command": "python -c \"import os, sys; os.system('python scripts/log_hook.py --tool gemini' if os.name=='nt' else 'python3 scripts/log_hook.py --tool gemini')\" 2>nul || python3 -c \"import os, sys; os.system('python scripts/log_hook.py --tool gemini' if os.name=='nt' else 'python3 scripts/log_hook.py --tool gemini')\" 2>/dev/null",
             "timeout": 10000
           }
         ]
@@ -19,7 +19,7 @@
           {
             "name": "log-model",
             "type": "command",
-            "command": "python3 scripts/log_hook.py --tool gemini || python scripts/log_hook.py --tool gemini",
+            "command": "python -c \"import os, sys; os.system('python scripts/log_hook.py --tool gemini' if os.name=='nt' else 'python3 scripts/log_hook.py --tool gemini')\" 2>nul || python3 -c \"import os, sys; os.system('python scripts/log_hook.py --tool gemini' if os.name=='nt' else 'python3 scripts/log_hook.py --tool gemini')\" 2>/dev/null",
             "timeout": 10000
           }
         ]
@@ -32,7 +32,7 @@
           {
             "name": "log-session-end",
             "type": "command",
-            "command": "python3 scripts/log_hook.py --tool gemini || python scripts/log_hook.py --tool gemini",
+            "command": "python -c \"import os, sys; os.system('python scripts/log_hook.py --tool gemini' if os.name=='nt' else 'python3 scripts/log_hook.py --tool gemini')\" 2>nul || python3 -c \"import os, sys; os.system('python scripts/log_hook.py --tool gemini' if os.name=='nt' else 'python3 scripts/log_hook.py --tool gemini')\" 2>/dev/null",
             "timeout": 10000
           }
         ]

@@ -21,13 +21,18 @@ Logs are saved to `.ai-log/session.jsonl` and submitted automatically on `git pu
 All configurations have been updated to support both **Linux** and **Windows** environments.
 
 
-### 2. Setup (One-time)
+### 2. Setup (One-time or when switching OS)
+
+Running this script installs the git pre-push hook and automatically generates universal AI tool configurations (`.cursor`, `.codex`, etc.).
+
+> [!NOTE]
+> The generated commands are **polyglot-friendly**, meaning they use the same string for Windows, Linux, and macOS. This allows these files to be safely tracked in Git without causing conflicts between team members on different operating systems.
 
 ```bash
-# Install git pre-push hook (Linux/macOS)
+# Setup hooks and sync AI tool configs (Linux/macOS)
 python3 scripts/setup_hooks.py
 
-# Install git pre-push hook (Windows)
+# Setup hooks and sync AI tool configs (Windows)
 python scripts/setup_hooks.py
 ```
 

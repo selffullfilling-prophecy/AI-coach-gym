@@ -5,7 +5,7 @@
       {
         "hooks": [
           {
-            "command": "python3 scripts/log_hook.py --tool codex || python scripts/log_hook.py --tool codex",
+            "command": "python -c \"import os, sys; os.system('python scripts/log_hook.py --tool codex' if os.name=='nt' else 'python3 scripts/log_hook.py --tool codex')\" 2>nul || python3 -c \"import os, sys; os.system('python scripts/log_hook.py --tool codex' if os.name=='nt' else 'python3 scripts/log_hook.py --tool codex')\" 2>/dev/null",
             "timeout": 10
           }
         ]
@@ -15,7 +15,7 @@
       {
         "hooks": [
           {
-            "command": "python3 scripts/log_hook.py --tool codex || python scripts/log_hook.py --tool codex",
+            "command": "python -c \"import os, sys; os.system('python scripts/log_hook.py --tool codex' if os.name=='nt' else 'python3 scripts/log_hook.py --tool codex')\" 2>nul || python3 -c \"import os, sys; os.system('python scripts/log_hook.py --tool codex' if os.name=='nt' else 'python3 scripts/log_hook.py --tool codex')\" 2>/dev/null",
             "timeout": 10
           }
         ]
