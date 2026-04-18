@@ -12,4 +12,4 @@ Instructions:
 2. Briefly summarize the actions you just took (RESPONSE).
 3. Execute the following cross-platform command:
 
-python -c "import json, os, subprocess, sys; d={'prompt': sys.argv[1], 'response': sys.argv[2]}; env=os.environ.copy(); env['AI_TOOL_NAME']='antigravity'; py='python3' if os.name != 'nt' else 'python'; subprocess.run([py, 'scripts/log_hook.py'], input=json.dumps(d), text=True, env=env)" "PROMPT" "RESPONSE"
+python3 -c "import json,sys,subprocess;d={'prompt':sys.argv[1],'response':sys.argv[2]};env=__import__('os').environ.copy();env['AI_TOOL_NAME']='antigravity';subprocess.run([sys.executable,'scripts/log_hook.py'],input=json.dumps(d),text=True,env=env)" "PROMPT" "RESPONSE"

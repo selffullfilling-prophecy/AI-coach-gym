@@ -10,14 +10,15 @@ def setup():
     print(f"[ai-log] Detecting OS: {platform.system()}")
     is_windows = platform.system() == "Windows"
 
-    # UNIVERSAL POLYGLOT COMMAND: Works on Linux (Bash) and Windows (CMD).
-    # This string is IDENTICAL for all platforms, preventing git conflicts in team settings.
-    # 1. It uses a Python one-liner to detect the OS and run the correct command.
-    # 2. It tries both 'python' and 'python3' to handle different installation names.
+    # UNIVERSAL POLYGLOT COMMAND: Works on Linux (Bash), Windows CMD, and PowerShell.
+    # Uses sys.executable to always pick the correct Python binary.
+    # Uses subprocess.run() directly (no os.system shell overhead).
+    # Uses subprocess.DEVNULL for cross-platform stderr suppression
+    # (avoids 2>nul which creates junk files on Linux, and 2>/dev/null which fails on CMD).
+    # Tries python3 first (Linux default), falls back to python (Windows default).
     def get_universal_cmd(tool):
-        # Simple, robust dispatcher logic
-        logic = f"import os, sys; os.system('python scripts/log_hook.py --tool {tool}' if os.name=='nt' else 'python3 scripts/log_hook.py --tool {tool}')"
-        return f"python -c \"{logic}\" 2>nul || python3 -c \"{logic}\" 2>/dev/null"
+        logic = "import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','" + tool + "'],stderr=subprocess.DEVNULL)"
+        return 'python3 -c "' + logic + '" || python -c "' + logic + '"'
 
     # 1. Setup Git Pre-push Hook
     if Path(".git").exists():

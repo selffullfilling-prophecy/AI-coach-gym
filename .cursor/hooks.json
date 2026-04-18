@@ -3,12 +3,12 @@
   "hooks": {
     "beforeSubmitPrompt": [
       {
-        "command": "python -c \"import os, sys; os.system('python scripts/log_hook.py --tool cursor' if os.name=='nt' else 'python3 scripts/log_hook.py --tool cursor')\" 2>nul || python3 -c \"import os, sys; os.system('python scripts/log_hook.py --tool cursor' if os.name=='nt' else 'python3 scripts/log_hook.py --tool cursor')\" 2>/dev/null"
+        "command": "python3 -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','cursor'],stderr=subprocess.DEVNULL)\" || python -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','cursor'],stderr=subprocess.DEVNULL)\""
       }
     ],
     "stop": [
       {
-        "command": "python -c \"import os, sys; os.system('python scripts/log_hook.py --tool cursor' if os.name=='nt' else 'python3 scripts/log_hook.py --tool cursor')\" 2>nul || python3 -c \"import os, sys; os.system('python scripts/log_hook.py --tool cursor' if os.name=='nt' else 'python3 scripts/log_hook.py --tool cursor')\" 2>/dev/null"
+        "command": "python3 -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','cursor'],stderr=subprocess.DEVNULL)\" || python -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','cursor'],stderr=subprocess.DEVNULL)\""
       }
     ]
   }

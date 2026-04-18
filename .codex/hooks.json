@@ -5,7 +5,7 @@
       {
         "hooks": [
           {
-            "command": "python -c \"import os, sys; os.system('python scripts/log_hook.py --tool codex' if os.name=='nt' else 'python3 scripts/log_hook.py --tool codex')\" 2>nul || python3 -c \"import os, sys; os.system('python scripts/log_hook.py --tool codex' if os.name=='nt' else 'python3 scripts/log_hook.py --tool codex')\" 2>/dev/null",
+            "command": "python3 -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','codex'],stderr=subprocess.DEVNULL)\" || python -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','codex'],stderr=subprocess.DEVNULL)\"",
             "timeout": 10
           }
         ]
@@ -15,7 +15,7 @@
       {
         "hooks": [
           {
-            "command": "python -c \"import os, sys; os.system('python scripts/log_hook.py --tool codex' if os.name=='nt' else 'python3 scripts/log_hook.py --tool codex')\" 2>nul || python3 -c \"import os, sys; os.system('python scripts/log_hook.py --tool codex' if os.name=='nt' else 'python3 scripts/log_hook.py --tool codex')\" 2>/dev/null",
+            "command": "python3 -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','codex'],stderr=subprocess.DEVNULL)\" || python -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','codex'],stderr=subprocess.DEVNULL)\"",
             "timeout": 10
           }
         ]
