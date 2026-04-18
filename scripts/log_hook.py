@@ -67,7 +67,11 @@ def _read_stdin_text() -> str:
 
 
 def _get_git_metadata() -> dict:
-    """Batch collect git metadata to reduce subprocess overhead."""
+    """Collect git metadata using individual commands for cross-platform compatibility.
+
+    Avoids shell=True and '&&' chaining which fails on PowerShell 5.1 (Win 10 default).
+    Each git command is run as a direct subprocess call for maximum portability.
+    """
     metadata = {
         'repo': Path.cwd().name,
         'branch': 'unknown',
@@ -75,23 +79,23 @@ def _get_git_metadata() -> dict:
         'student': 'unknown'
     }
 
-    try:
-        # Run all git commands in one go
-        # 1. remote URL, 2. branch, 3. short commit, 4. email
-        cmd = "git remote get-url origin && git rev-parse --abbrev-ref HEAD && git rev-parse --short HEAD && git config user.email"
-        output = subprocess.check_output(
-            cmd, shell=True, text=True, stderr=subprocess.DEVNULL).strip().split('\n')
+    git_commands = [
+        ('repo',    ['git', 'remote', 'get-url', 'origin']),
+        ('branch',  ['git', 'rev-parse', '--abbrev-ref', 'HEAD']),
+        ('commit',  ['git', 'rev-parse', '--short', 'HEAD']),
+        ('student', ['git', 'config', 'user.email']),
+    ]
 
-        if len(output) >= 1:
-            metadata['repo'] = output[0].split('/')[-1].replace('.git', '')
-        if len(output) >= 2:
-            metadata['branch'] = output[1]
-        if len(output) >= 3:
-            metadata['commit'] = output[2]
-        if len(output) >= 4:
-            metadata['student'] = output[3]
-    except Exception:
-        pass
+    for key, cmd in git_commands:
+        try:
+            result = subprocess.check_output(
+                cmd, text=True, stderr=subprocess.DEVNULL).strip()
+            if key == 'repo' and result:
+                metadata['repo'] = result.split('/')[-1].replace('.git', '')
+            elif result:
+                metadata[key] = result
+        except Exception:
+            pass
 
     return metadata
 
@@ -128,7 +132,8 @@ def _make_entry(prompt: str, response: str, tool: str = 'manual') -> dict:
 
 def main() -> None:
     # 1️⃣ If two positional arguments are supplied, treat them as prompt/response.
-    if len(sys.argv) == 3:
+    #    Skip this branch if the first arg looks like a flag (e.g. --tool).
+    if len(sys.argv) == 3 and not sys.argv[1].startswith('--'):
         prompt, response = sys.argv[1], sys.argv[2]
         entry = _make_entry(
             prompt, response, os.getenv('AI_TOOL_NAME', 'manual'))
