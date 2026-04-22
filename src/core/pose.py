@@ -11,13 +11,24 @@ logger = logging.getLogger(__name__)
 
 # Model paths
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-POSE_MODEL_PATH = os.path.join(BASE_DIR, "data", "models", "pose_landmarker.task")
+MODEL_FILES = {
+    "lite": "pose_landmarker_lite.task",
+    "full": "pose_landmarker_full.task",
+    "heavy": "pose_landmarker.task"
+}
 HAND_MODEL_PATH = os.path.join(BASE_DIR, "data", "models", "hand_landmarker.task")
 
 class PoseEstimator:
-    def __init__(self, static_image_mode=False, model_complexity=1, smooth_landmarks=True):
+    def __init__(self, static_image_mode=False, model_type="full", resize_width=None):
+        """
+        model_type: "lite", "full", or "heavy"
+        resize_width: if set, frames will be resized to this width before processing
+        """
+        model_name = MODEL_FILES.get(model_type, "pose_landmarker_full.task")
+        pose_model_path = os.path.join(BASE_DIR, "data", "models", model_name)
+        
         # Initializing Pose Landmarker
-        pose_base_options = python.BaseOptions(model_asset_path=POSE_MODEL_PATH)
+        pose_base_options = python.BaseOptions(model_asset_path=pose_model_path)
         pose_options = vision.PoseLandmarkerOptions(
             base_options=pose_base_options,
             running_mode=vision.RunningMode.IMAGE if static_image_mode else vision.RunningMode.VIDEO,
@@ -36,13 +47,18 @@ class PoseEstimator:
         
         self.timestamp = 0
         self.static_image_mode = static_image_mode
+        self.resize_width = resize_width
 
     def process_frame(self, frame):
         """
         Xử lý một frame hình duy nhất. 
-        self.timestamp += 33: Tăng mốc thời gian khoảng 33ms (tương đương 30 FPS) 
-        để phù hợp với yêu cầu của Tasks API cho chế độ VIDEO.
         """
+        # Resize if requested
+        if self.resize_width and frame.shape[1] > self.resize_width:
+            aspect_ratio = frame.shape[0] / frame.shape[1]
+            target_height = int(self.resize_width * aspect_ratio)
+            frame = cv2.resize(frame, (self.resize_width, target_height))
+
         image_rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=image_rgb)
         
