@@ -1,0 +1,694 @@
+from __future__ import annotations
+
+import reflex as rx
+
+from reflex_frontend.state import AnalysisState, UPLOAD_ID
+
+
+TEMPLATE_VIDEO_PATH = "/push_up_template.mp4"
+
+COLORS = {
+    "bg": "#f7f9fb",
+    "surface": "#ffffff",
+    "surface_soft": "#f1f5f9",
+    "border": "#dbe3ea",
+    "text": "#111827",
+    "muted": "#64748b",
+    "primary": "#16a34a",
+    "primary_dark": "#15803d",
+    "primary_soft": "#dcfce7",
+    "blue": "#2563eb",
+    "blue_soft": "#dbeafe",
+    "warning": "#b45309",
+    "warning_soft": "#fef3c7",
+    "danger": "#dc2626",
+    "danger_soft": "#fee2e2",
+}
+
+
+def shell(*children) -> rx.Component:
+    return rx.box(
+        navbar(),
+        rx.box(
+            *children,
+            max_width="1120px",
+            margin="0 auto",
+            padding="32px 20px 56px",
+        ),
+        min_height="100vh",
+        background=COLORS["bg"],
+        color=COLORS["text"],
+    )
+
+
+def navbar() -> rx.Component:
+    link_style = {
+        "color": COLORS["muted"],
+        "font_weight": "600",
+        "text_decoration": "none",
+    }
+    return rx.box(
+        rx.hstack(
+            rx.link(
+                rx.hstack(
+                    rx.box(
+                        rx.icon("activity", size=18, color="white"),
+                        width="36px",
+                        height="36px",
+                        border_radius="10px",
+                        display="flex",
+                        align_items="center",
+                        justify_content="center",
+                        background=COLORS["primary"],
+                    ),
+                    rx.text("AI Coach", font_weight="800",
+                            font_size="1.05rem"),
+                    spacing="3",
+                    align="center",
+                ),
+                href="/",
+                color=COLORS["text"],
+                text_decoration="none",
+            ),
+            rx.spacer(),
+            rx.hstack(
+                rx.link("Trang chủ", href="/", style=link_style),
+                rx.link("Bài tập", href="/exercises", style=link_style),
+                spacing="5",
+            ),
+            rx.link(
+                rx.button(
+                    rx.icon("play", size=16),
+                    "Bắt đầu",
+                    background=COLORS["primary"],
+                    color="white",
+                    border_radius="10px",
+                    height="40px",
+                ),
+                href="/exercises",
+            ),
+            width="100%",
+            align="center",
+        ),
+        position="sticky",
+        top="0",
+        z_index="20",
+        background="rgba(247, 249, 251, 0.94)",
+        backdrop_filter="blur(14px)",
+        border_bottom=f"1px solid {COLORS['border']}",
+        padding="12px 20px",
+    )
+
+
+def badge(text, tone: str = "neutral") -> rx.Component:
+    styles = {
+        "neutral": (COLORS["surface_soft"], COLORS["muted"]),
+        "success": (COLORS["primary_soft"], COLORS["primary_dark"]),
+        "info": (COLORS["blue_soft"], COLORS["blue"]),
+        "warning": (COLORS["warning_soft"], COLORS["warning"]),
+        "danger": (COLORS["danger_soft"], COLORS["danger"]),
+    }
+    bg, color = styles[tone]
+    return rx.box(
+        text,
+        background=bg,
+        color=color,
+        border_radius="999px",
+        padding="4px 10px",
+        font_size="0.78rem",
+        font_weight="700",
+        line_height="1.2",
+        display="inline-flex",
+        align_items="center",
+    )
+
+
+def primary_button(label: str, icon: str, **props) -> rx.Component:
+    return rx.button(
+        rx.icon(icon, size=18),
+        label,
+        background=COLORS["primary"],
+        color="white",
+        border_radius="12px",
+        height="52px",
+        padding="0 22px",
+        font_weight="800",
+        box_shadow="0 12px 24px rgba(22, 163, 74, 0.26)",
+        _hover={"background": COLORS["primary_dark"]},
+        **props,
+    )
+
+
+def secondary_button(label: str, icon: str, **props) -> rx.Component:
+    return rx.button(
+        rx.icon(icon, size=17),
+        label,
+        variant="soft",
+        color_scheme="gray",
+        border_radius="12px",
+        height="44px",
+        font_weight="700",
+        **props,
+    )
+
+
+def soft_action_button(label: str, icon: str, **props) -> rx.Component:
+    return rx.button(
+        rx.icon(icon, size=17),
+        label,
+        background=COLORS["blue_soft"],
+        color=COLORS["blue"],
+        border=f"1px solid {COLORS['blue']}",
+        border_radius="12px",
+        height="42px",
+        font_weight="800",
+        _hover={"background": "#bfdbfe"},
+        **props,
+    )
+
+
+def home_page_content() -> rx.Component:
+    return shell(
+        rx.grid(
+            rx.vstack(
+                badge("AI Coach", "success"),
+                rx.heading(
+                    "Phân tích động tác tập luyện bằng AI",
+                    font_size=["2.2rem", "3.4rem"],
+                    line_height="1.05",
+                    letter_spacing="0",
+                    max_width="720px",
+                ),
+                rx.hstack(
+                    rx.link(primary_button("Bắt đầu phân tích",
+                            "arrow-right"), href="/exercises/pushup"),
+                    rx.link(secondary_button("Xem bài tập", "dumbbell"), href="/exercises"),
+                    spacing="3",
+                    wrap="wrap",
+                    padding_top="10px",
+                ),
+                spacing="6",
+                align="start",
+                justify="center",
+                min_height="460px",
+            ),
+            hero_visual(),
+            columns="repeat(auto-fit, minmax(320px, 1fr))",
+            gap="48px",
+            align_items="center",
+            padding_top="24px",
+        ),
+    )
+
+
+def hero_visual() -> rx.Component:
+    return rx.box(
+        rx.image(
+            src="/homepage_01.png",
+            alt="AI Coach homepage",
+            width="100%",
+            height="100%",
+            object_fit="contain",
+            object_position="center",
+            display="block",
+        ),
+        rx.box(
+            position="absolute",
+            inset="0",
+            background="linear-gradient(180deg, rgba(17, 24, 39, 0.02), rgba(17, 24, 39, 0.20))",
+        ),
+        position="relative",
+        width="100%",
+        aspect_ratio="2816 / 1536",
+        min_height="260px",
+        max_height="460px",
+        border=f"1px solid {COLORS['border']}",
+        border_radius="18px",
+        background="#eef2f7",
+        overflow="hidden",
+    )
+
+
+def exercises_page_content() -> rx.Component:
+    return shell(
+        rx.vstack(
+            rx.hstack(
+                rx.vstack(
+                    badge("Bài tập", "info"),
+                    rx.heading("Chọn bài tập", font_size="2.15rem", line_height="1.12"),
+                    spacing="2",
+                    align="start",
+                ),
+                rx.spacer(),
+                width="100%",
+                align="center",
+            ),
+            exercise_list_card(
+                title="Hít đất",
+                href="/exercises/pushup",
+            ),
+            spacing="7",
+            align="start",
+            width="100%",
+        )
+    )
+
+
+def pushup_analysis_page_content() -> rx.Component:
+    return shell(
+        rx.vstack(
+            rx.hstack(
+                rx.vstack(
+                    badge("Hít đất", "success"),
+                    rx.heading("Phân tích hít đất", font_size="2.1rem", line_height="1.12"),
+                    spacing="2",
+                    align="start",
+                ),
+                rx.spacer(),
+                rx.cond(
+                    AnalysisState.has_results,
+                    secondary_button("Video khác", "rotate-ccw", on_click=AnalysisState.clear_student_video),
+                    rx.fragment(),
+                ),
+                width="100%",
+                align="center",
+            ),
+            rx.grid(
+                sample_video_card(),
+                upload_video_card(),
+                columns="repeat(auto-fit, minmax(340px, 1fr))",
+                gap="22px",
+                width="100%",
+                align_items="stretch",
+            ),
+            action_bar(),
+            tips_card(),
+            rx.cond(AnalysisState.has_results, results_panel(), rx.fragment()),
+            spacing="6",
+            align="start",
+            width="100%",
+        )
+    )
+
+
+def exercise_list_card(title: str, href: str) -> rx.Component:
+    return rx.box(
+        rx.link(
+            rx.vstack(
+                exercise_thumbnail(),
+                rx.hstack(
+                    rx.text(title, font_weight="800", font_size="1.2rem"),
+                    badge("Đang hỗ trợ", "success"),
+                    spacing="2",
+                    align="center",
+                    wrap="wrap",
+                ),
+                primary_button("Phân tích", "arrow-right", width="100%"),
+                spacing="4",
+                width="100%",
+                align="start",
+            ),
+            href=href,
+            text_decoration="none",
+            color=COLORS["text"],
+        ),
+        background=COLORS["surface"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="20px",
+        padding="16px",
+        width="min(100%, 360px)",
+        box_shadow="0 16px 34px rgba(15, 23, 42, 0.06)",
+        _hover={
+            "transform": "translateY(-2px)",
+            "box_shadow": "0 22px 44px rgba(15, 23, 42, 0.10)",
+        },
+        transition="all 160ms ease",
+    )
+
+
+def exercise_thumbnail() -> rx.Component:
+    return rx.box(
+        rx.video(
+            src=TEMPLATE_VIDEO_PATH,
+            width="100%",
+            height="100%",
+            muted=True,
+            plays_inline=True,
+            controls=False,
+            border_radius="14px",
+        ),
+        width="100%",
+        aspect_ratio="1 / 1",
+        border_radius="16px",
+        background=COLORS["surface_soft"],
+        overflow="hidden",
+    )
+
+
+def video_shell(title: str, subtitle: str, right=None, *children) -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.hstack(
+                rx.vstack(
+                    rx.text(title, font_weight="800", font_size="1.08rem"),
+                    rx.cond(
+                        subtitle != "",
+                        rx.text(subtitle, color=COLORS["muted"], font_size="0.9rem"),
+                        rx.fragment(),
+                    ),
+                    spacing="1",
+                    align="start",
+                ),
+                rx.spacer(),
+                right if right is not None else rx.fragment(),
+                width="100%",
+                align="start",
+            ),
+            *children,
+            spacing="5",
+            align="start",
+            height="100%",
+        ),
+        background=COLORS["surface"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="18px",
+        padding="18px",
+        width="100%",
+        min_height="390px",
+        box_shadow="0 16px 36px rgba(15, 23, 42, 0.06)",
+    )
+
+
+def sample_video_card() -> rx.Component:
+    return video_shell(
+        "Video mẫu",
+        "",
+        badge(AnalysisState.template_status, "success"),
+        rx.video(
+            src=TEMPLATE_VIDEO_PATH,
+            controls=True,
+            width="100%",
+            height="300px",
+            border_radius="12px",
+        ),
+    )
+
+
+def upload_video_card() -> rx.Component:
+    return video_shell(
+        "Video của bạn",
+        "",
+        rx.cond(AnalysisState.has_student_video, badge(
+            "Đã tải lên", "success"), badge("Chưa có video", "neutral")),
+        rx.cond(
+            AnalysisState.has_student_video,
+            uploaded_video_preview(),
+            upload_dropzone(),
+        ),
+    )
+
+
+def upload_dropzone() -> rx.Component:
+    return rx.upload(
+        rx.vstack(
+            rx.box(
+                rx.icon("cloud_upload", size=32, color=COLORS["primary"]),
+                width="64px",
+                height="64px",
+                border_radius="16px",
+                background=COLORS["primary_soft"],
+                display="flex",
+                align_items="center",
+                justify_content="center",
+            ),
+            rx.text("Chọn video", font_weight="800", font_size="1rem"),
+            rx.text("MP4 hoặc MOV", color=COLORS["muted"], font_size="0.92rem"),
+            rx.text("Bấm để chọn hoặc kéo thả", color=COLORS["muted"], font_size="0.88rem"),
+            spacing="4",
+            align="center",
+            justify="center",
+            min_height="300px",
+            width="100%",
+        ),
+        id=UPLOAD_ID,
+        accept={"video/mp4": [".mp4"], "video/quicktime": [".mov"]},
+        max_files=1,
+        multiple=False,
+        on_drop=AnalysisState.upload_student_video(
+            rx.upload_files(upload_id=UPLOAD_ID)),
+        border=f"2px dashed {COLORS['border']}",
+        border_radius="14px",
+        background=COLORS["surface_soft"],
+        padding="0",
+        width="100%",
+        cursor="pointer",
+        drag_active_style={
+            "border_color": COLORS["primary"], "background": COLORS["primary_soft"]},
+    )
+
+
+def uploaded_video_preview() -> rx.Component:
+    return rx.vstack(
+        rx.video(
+            src=rx.get_upload_url(AnalysisState.student_video_preview_relpath),
+            controls=True,
+            width="100%",
+            height="300px",
+            border_radius="12px",
+            object_fit="cover",
+        ),
+        rx.hstack(
+            rx.icon("shield-check", size=17, color=COLORS["primary"]),
+            rx.text("Video tạm, không lưu trong repo",
+                    color=COLORS["muted"], font_size="0.92rem"),
+            rx.spacer(),
+            soft_action_button("Đổi video", "refresh-cw", on_click=AnalysisState.clear_student_video),
+            width="100%",
+            align="center",
+        ),
+        spacing="3",
+        width="100%",
+        align="start",
+    )
+
+
+def action_bar() -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.hstack(
+                rx.vstack(
+                    rx.text("Sẵn sàng phân tích?", font_weight="800", font_size="1.05rem"),
+                    spacing="1",
+                    align="start",
+                ),
+                rx.spacer(),
+                primary_button(
+                    "Phân tích",
+                    "scan-line",
+                    on_click=AnalysisState.start_analysis,
+                    disabled=AnalysisState.analysis_disabled,
+                    loading=AnalysisState.is_processing,
+                ),
+                width="100%",
+                align="center",
+            ),
+            rx.cond(
+                AnalysisState.is_processing,
+                rx.box(
+                    rx.text(AnalysisState.progress_label,
+                            color=COLORS["muted"], font_size="0.92rem", margin_bottom="8px"),
+                    rx.progress(value=AnalysisState.progress_value,
+                                width="100%"),
+                    width="100%",
+                ),
+                rx.fragment(),
+            ),
+            rx.cond(
+                AnalysisState.analysis_error != "",
+                rx.box(
+                    AnalysisState.analysis_error,
+                    background=COLORS["danger_soft"],
+                    color=COLORS["danger"],
+                    border_radius="12px",
+                    padding="12px 14px",
+                    width="100%",
+                ),
+                rx.fragment(),
+            ),
+            spacing="3",
+            width="100%",
+            align="start",
+        ),
+        background=COLORS["surface"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="18px",
+        padding="18px",
+        width="100%",
+    )
+
+
+def tips_card() -> rx.Component:
+    tips = [
+        ("camera", "Đặt camera ngang thân người"),
+        ("maximize", "Quay rõ toàn thân"),
+        ("sun", "Đủ sáng, ít rung"),
+        ("repeat", "5-10 rep rõ ràng"),
+    ]
+    return rx.box(
+        rx.vstack(
+            rx.hstack(
+                rx.icon("circle_check", size=18, color=COLORS["primary"]),
+                rx.text("Lưu ý khi quay video", font_weight="800"),
+                spacing="2",
+                align="center",
+            ),
+            rx.grid(
+                *[tip_item(icon, text) for icon, text in tips],
+                columns="repeat(auto-fit, minmax(180px, 1fr))",
+                gap="10px",
+                width="100%",
+            ),
+            spacing="3",
+            align="start",
+        ),
+        background=COLORS["surface"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="16px",
+        padding="16px",
+        width="100%",
+    )
+
+
+def tip_item(icon: str, text: str) -> rx.Component:
+    return rx.hstack(
+        rx.icon(icon, size=16, color=COLORS["primary"]),
+        rx.text(text, color=COLORS["muted"], font_size="0.9rem"),
+        spacing="2",
+        align="center",
+    )
+
+
+def results_panel() -> rx.Component:
+    return rx.vstack(
+        rx.heading("Kết quả", font_size="1.45rem"),
+        rx.grid(
+            metric("Điểm", f"{AnalysisState.overall_score_pct}%", "Tổng quan"),
+            metric("Số rep", AnalysisState.student_reps, "Đã phát hiện"),
+            metric("Rep tốt", AnalysisState.good_reps, "Không lỗi nặng"),
+            metric("Cần chú ý", AnalysisState.serious_reps, "Lỗi nghiêm trọng"),
+            columns="repeat(auto-fit, minmax(150px, 1fr))",
+            gap="12px",
+            width="100%",
+        ),
+        rx.box(
+            rx.text(AnalysisState.summary,
+                    color=COLORS["muted"], line_height="1.6"),
+            background=COLORS["surface"],
+            border=f"1px solid {COLORS['border']}",
+            border_radius="16px",
+            padding="16px",
+            width="100%",
+        ),
+        rx.vstack(
+            rx.foreach(AnalysisState.rep_results, rep_result_item),
+            spacing="3",
+            width="100%",
+            align="start",
+        ),
+        spacing="4",
+        width="100%",
+        align="start",
+        padding_top="8px",
+    )
+
+
+def metric(title: str, value, label: str) -> rx.Component:
+    return rx.box(
+        rx.text(title, color=COLORS["muted"], font_size="0.84rem"),
+        rx.heading(value, font_size="1.55rem", margin_top="4px"),
+        rx.text(label, color=COLORS["muted"],
+                font_size="0.84rem", margin_top="4px"),
+        background=COLORS["surface"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="14px",
+        padding="14px",
+    )
+
+
+def rep_result_item(rep: dict) -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.hstack(
+                rx.text(f"Rep {rep['rep_num']}", font_weight="800"),
+                status_badge(rep["status"], rep["status_tone"]),
+                rx.spacer(),
+                rx.heading(f"{rep['score_pct']}%", font_size="1.25rem"),
+                width="100%",
+                align="center",
+            ),
+            rx.text(rep["primary_error"],
+                    color=COLORS["muted"], font_size="0.92rem"),
+            rx.cond(
+                rep["student_frame_path"] != "",
+                rx.grid(
+                    frame_image("Video của bạn", rep["student_frame_path"]),
+                    frame_image("Mẫu chuẩn", rep["expert_frame_path"]),
+                    columns="repeat(auto-fit, minmax(260px, 1fr))",
+                    gap="12px",
+                    width="100%",
+                ),
+                rx.fragment(),
+            ),
+            rx.box(
+                rx.text(rep["feedback"], color=COLORS["muted"],
+                        font_size="0.93rem", line_height="1.55"),
+                background=COLORS["surface_soft"],
+                border_radius="12px",
+                padding="12px",
+                width="100%",
+            ),
+            spacing="3",
+            align="start",
+        ),
+        background=COLORS["surface"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="16px",
+        padding="16px",
+        width="100%",
+    )
+
+
+def frame_image(title: str, path) -> rx.Component:
+    return rx.box(
+        rx.text(title, font_weight="700",
+                font_size="0.9rem", margin_bottom="8px"),
+        rx.box(
+            rx.image(
+                src=rx.get_upload_url(path),
+                width="100%",
+                height="100%",
+                object_fit="contain",
+                object_position="center",
+                display="block",
+            ),
+            width="100%",
+            height=["260px", "320px"],
+            background="#eef2f7",
+            border=f"1px solid {COLORS['border']}",
+            border_radius="12px",
+            overflow="hidden",
+            display="flex",
+            align_items="center",
+            justify_content="center",
+        ),
+        width="100%",
+    )
+
+
+def status_badge(text, tone) -> rx.Component:
+    return rx.match(
+        tone,
+        ("good", badge(text, "success")),
+        ("warning", badge(text, "warning")),
+        badge(text, "danger"),
+    )

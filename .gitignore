@@ -1,21 +1,53 @@
-# Environment
+.states
+assets/external/
+.web
+# --- Môi trường (Environments) ---
 .env
+.venv/
+venv/
+ENV/
 
-# Python
+# --- Python & Byte-compiled files ---
 __pycache__/
+**/__pycache__/
 *.py[cod]
 *$py.class
-venv/
-.venv/
+*.so
 build/
+dist/
 *.egg-info/
-.pytest_cache/
-.mypy_cache/
+*.egg
+*.spec
 
-# OS
+# --- IDEs, Editors & OS ---
+.idea/
+.vscode/
+*.swp
+*.swo
 .DS_Store
 
-# AI logs — tracked structure, ignored content
+# --- Logs & Temporary Files ---
+*.log
+logs/
+*.tmp
+*.bak
+*.Identifier
 .ai-log/*.jsonl
 digest.txt
 log_hook.md/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# --- Cơ sở dữ liệu & Trạng thái ---
+*.db
+.states/
+.web/
+
+# --- Dữ liệu & Media ---
+data/tests/
+uploaded_files/
+analysis_artifacts/
+*.zip
+*.tar.gz

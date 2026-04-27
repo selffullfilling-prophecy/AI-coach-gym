@@ -92,9 +92,9 @@ class GeminiClient:
                     
             except Exception as e:
                 err_msg = str(e).upper()
-                if any(x in err_msg for x in ["429", "RESOURCE_EXHAUSTED", "QUOTA"]):
+                if any(x in err_msg for x in ["429", "RESOURCE_EXHAUSTED", "QUOTA", "503", "UNAVAILABLE"]):
                     if not self.rotate_model():
-                        raise Exception("Hết quota cho tất cả các model Gemini. Vui lòng thử lại sau.")
+                        raise Exception("Hết quota hoặc model không khả dụng cho tất cả các model Gemini. Vui lòng thử lại sau.")
                     continue
                 logger.error(f"Error calling model {model_name}: {e}")
                 if any(x in err_msg for x in ["404", "NOT FOUND", "UNSUPPORTED"]):
@@ -150,9 +150,9 @@ class GeminiClient:
             
             except Exception as e:
                 err_msg = str(e).upper()
-                if any(x in err_msg for x in ["429", "RESOURCE_EXHAUSTED", "QUOTA"]):
+                if any(x in err_msg for x in ["429", "RESOURCE_EXHAUSTED", "QUOTA", "503", "UNAVAILABLE"]):
                     if not self.rotate_model():
-                        raise Exception("Hết quota cho tất cả các model Gemini. Vui lòng thử lại sau.")
+                        raise Exception("Hết quota hoặc model không khả dụng cho tất cả các model Gemini. Vui lòng thử lại sau.")
                     continue
                 logger.error(f"Error calling model {model_name} in chat: {e}")
                 if any(x in err_msg for x in ["404", "NOT FOUND", "UNSUPPORTED"]):

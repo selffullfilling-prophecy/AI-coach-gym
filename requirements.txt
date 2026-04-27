@@ -1,9 +1,12 @@
-mediapipe
-opencv-python
-numpy
-streamlit
-scipy
-fastdtw
-httpx
-python-dotenv
-google-genai
+# python 3.11
+fastdtw>=0.3.4
+google-genai>=0.1.0
+httpx>=0.28.0
+mediapipe==0.10.11
+numpy>=2.4.4
+opencv-python-headless>=4.13.0.92
+plotly>=6.0.0
+python-dotenv>=1.0.0
+reflex>=0.8.18
+scipy>=1.17.1
+streamlit>=1.56.0
