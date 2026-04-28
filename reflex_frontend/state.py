@@ -44,6 +44,7 @@ class AnalysisState(rx.State):
     good_reps: int = 0
     serious_reps: int = 0
     summary: str = ""
+    coach_feedback: str = ""
 
     main_errors: list[dict] = []
     rep_results: list[dict] = []
@@ -110,6 +111,7 @@ class AnalysisState(rx.State):
         self.good_reps = 0
         self.serious_reps = 0
         self.summary = ""
+        self.coach_feedback = ""
         self.main_errors = []
         self.rep_results = []
         self.is_uploading = False
@@ -130,6 +132,7 @@ class AnalysisState(rx.State):
         self.good_reps = 0
         self.serious_reps = 0
         self.summary = ""
+        self.coach_feedback = ""
         self.main_errors = []
         self.rep_results = []
 
@@ -167,6 +170,7 @@ class AnalysisState(rx.State):
                 self.progress_value = 0
                 self.main_errors = []
                 self.rep_results = []
+                self.coach_feedback = ""
             return rx.toast(result["error"], level="error")
 
         rep_results = []
@@ -188,6 +192,7 @@ class AnalysisState(rx.State):
             self.good_reps = result["good_reps"]
             self.serious_reps = result["serious_reps"]
             self.summary = result["summary"]
+            self.coach_feedback = result.get("coach_feedback", "")
             self.main_errors = result["main_errors"]
             self.rep_results = rep_results
             self.analysis_artifact_relpaths = artifact_paths
@@ -226,20 +231,36 @@ def _cleanup_stale_temp_files(max_age_seconds: int = 6 * 60 * 60) -> None:
     except OSError:
         return
 
+    try:
+        upload_root.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return
+
     _cleanup_stale_files(upload_root / "students", max_age_seconds)
     _cleanup_stale_files(upload_root / "analysis", max_age_seconds)
 
 
 def _cleanup_stale_files(directory: Path, max_age_seconds: int) -> None:
-    if not directory.exists():
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+    except OSError:
         return
 
     cutoff = time.time() - max_age_seconds
-    for path in directory.rglob("*"):
-        if path.is_file() and path.stat().st_mtime < cutoff:
+    try:
+        paths = list(directory.rglob("*"))
+    except OSError:
+        return
+
+    for path in paths:
+        try:
+            if not path.is_file() or path.stat().st_mtime >= cutoff:
+                continue
             parent = path.parent
             _delete_path(str(path))
             _delete_empty_dir(parent)
+        except OSError:
+            continue
 
 
 def _delete_empty_dir(path: Path) -> None:

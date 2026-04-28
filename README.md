@@ -1,27 +1,74 @@
-# AI Sports Coach - Taekwondo Biomechanics Analysis
+# AI Coach - Push-up Video Analysis
 
-Ứng dụng sử dụng AI để phân tích và hướng dẫn tập luyện Taekwondo thông qua video.
+Ung dung Reflex phan tich bai tap hit dat tu video. He thong dung MediaPipe Pose de trich xuat landmark, rule engine de phat hien loi ky thuat, DTW de so sanh voi video mau, va tuy chon NVIDIA VLM de sinh feedback chu bang tieng Viet.
 
-## Tính năng
-- Trích xuất khung xương 3D (33 điểm) và bàn tay bằng MediaPipe Holistic.
-- Đồng bộ hóa động tác giữa người dùng và chuyên gia bằng thuật toán DTW.
-- Tính toán góc sinh cơ học (Biomechanics) để phát hiện lỗi sai.
-- Video Overlay: Chồng hình và khoanh đỏ vị trí lỗi trực quan.
+## Tinh Nang
 
-## Cài đặt
+- Upload video hoc vien va phan tich theo tung rep.
+- So sanh voi video mau `data/templates/push_up_template.mp4`.
+- Cham diem tong quan va diem tung rep.
+- Phat hien loi rule-based:
+  - Chua ha nguoi du sau.
+  - Vong lung.
+  - Co the chua giu thang.
+  - Gap co hoac cui dau qua muc.
+  - Nho mong qua cao.
+- Ve arrow vao vi tri loi dua tren landmark deterministic.
+- Hien thi feedback rule-based va optional feedback tu VLM.
+- Batch test tat ca video trong `data/tests` va xuat file JSON tong hop.
 
-1. Cài đặt các thư viện cần thiết:
-```bash
+## Cai Dat
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
-2. Chạy ứng dụng Streamlit:
-```bash
-streamlit run app.py
+## Chay App
+
+```powershell
+reflex run
 ```
 
-## Cấu trúc dự án
-- `src/core/pose.py`: Xử lý AI nhận diện khung xương.
-- `src/core/compare.py`: Thuật toán so sánh và đồng bộ hóa.
-- `src/core/overlay.py`: Engine vẽ và chồng video.
-- `src/core/preprocess_reference.py`: Công cụ tạo dữ liệu mẫu từ video chuyên gia.
+Mo frontend tai:
+
+```text
+http://localhost:3000/
+```
+
+## Cau Hinh VLM Tuy Chon
+
+Copy `.env.example` thanh `.env` va dien NVIDIA API key:
+
+```env
+NVIDIA_API_KEY=nvapi-your-real-nvidia-key
+NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
+NVIDIA_MODEL=deepseek-ai/deepseek-v4-flash
+NVIDIA_VISION_MODEL=meta/llama-3.2-11b-vision-instruct
+NVIDIA_VISION_MAX_TOKENS=1200
+```
+
+Neu khong co API key, app van chay rule-based analysis binh thuong.
+
+## Chay Batch Test
+
+```powershell
+python scripts\run_pushup_eval_tests.py
+```
+
+Luu artifact anh va arrow:
+
+```powershell
+python scripts\run_pushup_eval_tests.py --save-artifacts
+```
+
+Bat VLM trong batch test:
+
+```powershell
+python scripts\run_pushup_eval_tests.py --save-artifacts --enable-vlm
+```
+
+## Tai Lieu
+
+Xem `docs/README.md` de doc map va giai thich chi tiet luong hoat dong hien tai.

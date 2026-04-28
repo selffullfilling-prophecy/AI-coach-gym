@@ -589,6 +589,11 @@ def results_panel() -> rx.Component:
             padding="16px",
             width="100%",
         ),
+        rx.cond(
+            AnalysisState.coach_feedback != "",
+            coach_feedback_card(),
+            rx.fragment(),
+        ),
         rx.vstack(
             rx.foreach(AnalysisState.rep_results, rep_result_item),
             spacing="3",
@@ -599,6 +604,47 @@ def results_panel() -> rx.Component:
         width="100%",
         align="start",
         padding_top="8px",
+    )
+
+
+def coach_feedback_card() -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.hstack(
+                rx.box(
+                    rx.icon("sparkles", size=18, color="white"),
+                    width="34px",
+                    height="34px",
+                    border_radius="10px",
+                    display="flex",
+                    align_items="center",
+                    justify_content="center",
+                    background=COLORS["blue"],
+                ),
+                rx.vstack(
+                    rx.text("Nhận xét từ AI Coach", font_weight="800"),
+                    rx.text("Dựa trên lỗi từng rep và điểm tổng quan",
+                            color=COLORS["muted"], font_size="0.86rem"),
+                    spacing="1",
+                    align="start",
+                ),
+                spacing="3",
+                align="center",
+            ),
+            rx.text(
+                AnalysisState.coach_feedback,
+                color=COLORS["text"],
+                line_height="1.65",
+                white_space="pre-line",
+            ),
+            spacing="3",
+            align="start",
+        ),
+        background="linear-gradient(135deg, #eff6ff 0%, #ffffff 70%)",
+        border=f"1px solid {COLORS['blue_soft']}",
+        border_radius="16px",
+        padding="16px",
+        width="100%",
     )
 
 
@@ -639,13 +685,21 @@ def rep_result_item(rep: dict) -> rx.Component:
                 ),
                 rx.fragment(),
             ),
-            rx.box(
-                rx.text(rep["feedback"], color=COLORS["muted"],
-                        font_size="0.93rem", line_height="1.55"),
-                background=COLORS["surface_soft"],
-                border_radius="12px",
-                padding="12px",
-                width="100%",
+            rx.cond(
+                rep["llm_feedback"] != "",
+                feedback_note(
+                    "Feedback từ VLM",
+                    "Dựa trên ảnh học viên, ảnh mẫu và rule-based context",
+                    rep["llm_feedback"],
+                    "info",
+                ),
+                rx.fragment(),
+            ),
+            feedback_note(
+                "Feedback rule-based",
+                "Dựa trên landmark, góc khớp và ngưỡng kỹ thuật",
+                rep["rule_feedback"],
+                "neutral",
             ),
             spacing="3",
             align="start",
@@ -654,6 +708,31 @@ def rep_result_item(rep: dict) -> rx.Component:
         border=f"1px solid {COLORS['border']}",
         border_radius="16px",
         padding="16px",
+        width="100%",
+    )
+
+
+def feedback_note(title: str, subtitle: str, content, tone: str) -> rx.Component:
+    bg = COLORS["blue_soft"] if tone == "info" else COLORS["surface_soft"]
+    border = COLORS["blue_soft"] if tone == "info" else COLORS["border"]
+    return rx.box(
+        rx.vstack(
+            rx.hstack(
+                rx.text(title, font_weight="800", font_size="0.92rem"),
+                badge("VLM" if tone == "info" else "Rule", "info" if tone == "info" else "neutral"),
+                spacing="2",
+                align="center",
+            ),
+            rx.text(subtitle, color=COLORS["muted"], font_size="0.82rem"),
+            rx.text(content, color=COLORS["muted"],
+                    font_size="0.93rem", line_height="1.55"),
+            spacing="2",
+            align="start",
+        ),
+        background=bg,
+        border=f"1px solid {border}",
+        border_radius="12px",
+        padding="12px",
         width="100%",
     )
 
