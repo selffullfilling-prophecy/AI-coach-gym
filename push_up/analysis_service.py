@@ -47,7 +47,17 @@ def prepare_template_cache(force: bool = False) -> dict:
     TEMPLATE_CACHE.parent.mkdir(parents=True, exist_ok=True)
     if TEMPLATE_CACHE.exists() and not force:
         with TEMPLATE_CACHE.open("rb") as file:
-            return pickle.load(file)
+            cache_payload = pickle.load(file)
+        if Path(cache_payload.get("source", "")).exists():
+            return cache_payload
+
+        # The cache can be committed or moved across machines. Keep the
+        # expensive landmark cache, but refresh the source video path so later
+        # frame extraction does not point at another developer's absolute path.
+        cache_payload["source"] = str(TEMPLATE_SOURCE)
+        with TEMPLATE_CACHE.open("wb") as file:
+            pickle.dump(cache_payload, file)
+        return cache_payload
 
     processor = VideoProcessor()
     template_data, _ = processor.process_video_from_path(str(TEMPLATE_SOURCE))
@@ -82,6 +92,10 @@ def analyze_pushup(
     evaluator = PushUpEvaluator()
 
     expert_data = cache_payload["template_data"]
+    template_video_path = Path(cache_payload.get("source") or TEMPLATE_SOURCE)
+    if not template_video_path.exists():
+        template_video_path = TEMPLATE_SOURCE
+
     student_data, _ = processor.process_video_from_path(str(student_video_path))
     result = evaluator.evaluate(expert_data, student_data)
     if result.get("error"):
@@ -118,7 +132,7 @@ def analyze_pushup(
             )
             _save_pose_frame(
                 processor=processor,
-                video_path=Path(cache_payload["source"]),
+                video_path=template_video_path,
                 frame_idx=expert_frame["frame_idx"],
                 destination=upload_root / expert_artifact,
                 flip=expert_frame.get("flipped", False),
