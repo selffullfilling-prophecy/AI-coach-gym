@@ -20,7 +20,7 @@ Reflex UI
   -> rep segmentation + DTW
   -> rule-based error detection
   -> annotated rep frames + deterministic arrows
-  -> optional NVIDIA VLM text feedback
+  -> optional NVIDIA VLM text feedback for rule-error reps
   -> per-rep result cards
 ```
 

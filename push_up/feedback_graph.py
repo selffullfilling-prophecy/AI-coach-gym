@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+from contextlib import suppress
 from pathlib import Path
 from functools import lru_cache
 import ast
@@ -83,12 +84,18 @@ def generate_rep_visual_feedback(
         return _rep_visual_fallback(rep_context, "missing NVIDIA_API_KEY")
 
     try:
-        comparison_image_path = _make_comparison_image(student_image_path, expert_image_path)
-        parsed = _call_and_parse_vlm_for_rep(
-            comparison_image_path=str(comparison_image_path),
-            rep_context=rep_context,
-            api_key=api_key,
-        )
+        comparison_image_path: Path | None = None
+        try:
+            comparison_image_path = _make_comparison_image(student_image_path, expert_image_path)
+            parsed = _call_and_parse_vlm_for_rep(
+                comparison_image_path=str(comparison_image_path),
+                rep_context=rep_context,
+                api_key=api_key,
+            )
+        finally:
+            if comparison_image_path is not None:
+                with suppress(OSError):
+                    comparison_image_path.unlink(missing_ok=True)
         return _validate_rep_visual_feedback(parsed, rep_context)
     except Exception as exc:
         logger.warning("VLM rep feedback failed: %s", exc)
@@ -453,26 +460,14 @@ def _first_balanced_json_object(text: str) -> str:
 
 
 def _try_parse_json_object(text: str) -> dict[str, Any] | None:
-    for candidate in (text, _repair_loose_json(text)):
+    for parser in (json.loads, ast.literal_eval):
         try:
-            parsed = json.loads(candidate)
-        except json.JSONDecodeError:
-            try:
-                parsed = ast.literal_eval(candidate)
-            except (ValueError, SyntaxError):
-                continue
+            parsed = parser(text)
+        except (json.JSONDecodeError, ValueError, SyntaxError):
+            continue
         if isinstance(parsed, dict):
             return parsed
     return None
-
-
-def _repair_loose_json(text: str) -> str:
-    repaired = text.strip()
-    repaired = re.sub(r"([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:", r'\1"\2":', repaired)
-    repaired = re.sub(r"\bTrue\b", "true", repaired)
-    repaired = re.sub(r"\bFalse\b", "false", repaired)
-    repaired = re.sub(r"\bNone\b", "null", repaired)
-    return repaired
 
 
 def _validate_rep_visual_feedback(

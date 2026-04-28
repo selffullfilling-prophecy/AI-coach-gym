@@ -29,6 +29,8 @@ Neu `NVIDIA_API_KEY` thieu hoac bang placeholder, app bo qua VLM va dung fallbac
 
 ## Input Cho VLM
 
+Chi rep co rule-based error moi duoc gui sang VLM. Rep khong co loi se dung feedback rule-based on dinh va khong goi VLM, ngay ca khi diem DTW chua cao.
+
 Moi rep loi co the gui:
 
 - Anh hoc vien da ve pose landmark.
@@ -77,6 +79,8 @@ Vi vay:
 - Phat hien response bi cat do `finish_reason == "length"`.
 - Trim feedback qua dai.
 - Fallback ve feedback rong neu VLM loi, de rule-based feedback van hien thi.
+- Xoa anh so sanh tam `*_vlm_compare.jpg` sau moi lan goi VLM.
+- Chi parse JSON hop le hoac Python literal dict; khong sua JSON bang regex rong de tranh lam hong noi dung string.
 
 ## Ten Truong Payload
 
