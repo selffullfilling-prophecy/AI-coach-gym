@@ -1,201 +1,99 @@
-# NVIDIA + LangGraph Feedback Plan
+# NVIDIA VLM Feedback
 
-## Goal
+## Vai Tro
 
-Add personalized coaching feedback without changing the current computer-vision core.
-
-Current core stays deterministic:
+VLM la thanh phan phu tro sau khi computer vision va rule engine da phan tich xong. No khong thay the rule engine.
 
 ```text
-video -> MediaPipe pose -> push-up reps -> rule errors + scores -> annotated frames
+rule engine -> loi chinh + diem + arrow target
+VLM         -> feedback chu ngan bang tieng Viet
 ```
 
-LLM is added only after analysis:
+Trong UI, phan nay duoc hien thi la `Feedback tu VLM`.
 
-```text
-analysis result JSON -> LangGraph feedback graph -> Vietnamese coaching text
-```
+## Provider Va Model
 
-The LLM must not detect pose errors from scratch. It only explains validated errors that already come from `push_up/rules.py` and `push_up/evaluator.py`.
-
-## Recommended NVIDIA Model
-
-Default model:
-
-```text
-nvidia/nvidia-nemotron-nano-9b-v2
-```
-
-Reason:
-
-- The task is short Vietnamese coaching text generation from structured JSON, not long visual reasoning.
-- Low latency matters because feedback is generated inside the Reflex request flow.
-- It is strong enough for instruction following and agentic workflows.
-- Cost/latency is more appropriate than larger models for this use case.
-
-Upgrade option:
-
-```text
-nvidia/nemotron-3-nano-30b-a3b
-```
-
-Use this if the 9B model produces weak Vietnamese, ignores formatting, or needs stronger reasoning across many rep-level errors.
-
-Do not start with a vision-language model. The app already has pose landmarks and error labels; sending frames/video to a VLM would add cost, latency, and privacy risk without improving the core decision logic.
-
-## Environment
-
-Add these variables:
+Ung dung dung NVIDIA endpoint OpenAI-compatible:
 
 ```env
-NVIDIA_API_KEY=nvapi-...
-NVIDIA_MODEL=nvidia/nvidia-nemotron-nano-9b-v2
+NVIDIA_API_KEY=nvapi-your-real-nvidia-key
+NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
+NVIDIA_MODEL=deepseek-ai/deepseek-v4-flash
+NVIDIA_VISION_MODEL=meta/llama-3.2-11b-vision-instruct
+NVIDIA_VISION_MAX_TOKENS=1200
 ```
 
-Dependencies:
+Model text `NVIDIA_MODEL` phuc vu feedback tong quan neu can. Model vision `NVIDIA_VISION_MODEL` nhan anh hoc vien + anh mau de sinh feedback tung rep.
+
+Neu `NVIDIA_API_KEY` thieu hoac bang placeholder, app bo qua VLM va dung fallback rong cho `llm_feedback`.
+
+## Input Cho VLM
+
+Moi rep loi co the gui:
+
+- Anh hoc vien da ve pose landmark.
+- Anh mau da ve pose landmark.
+- Rule context gom rep number, score, rule errors, severity, guidance.
+
+Anh duoc ghep ngang trong `push_up.feedback_graph._make_comparison_image()`:
 
 ```text
-langgraph
-langchain-nvidia-ai-endpoints
+left  = student rep
+right = mentor/template rep
 ```
 
-## LangGraph Design
+## Output Mong Doi
 
-Use a small graph, not a free-form agent loop.
+VLM phai tra ve mot JSON object ngan:
 
-```text
-START
-  -> build_evidence
-  -> generate_feedback
-  -> validate_feedback
-  -> END
+```json
+{
+  "is_error": true,
+  "visual_error_label": "Nhô mông quá cao",
+  "diagnosis": "Học viên đẩy hông lên cao trong rep này.",
+  "correction": "Giữ vai và hông di chuyển cùng nhau.",
+  "feedback": "Học viên đẩy hông lên cao trong rep này. Giữ vai và hông di chuyển cùng nhau."
+}
 ```
 
-### State
+VLM khong tra ve arrow. Arrow duoc tinh deterministic tu landmark trong `analysis_service`.
 
-```python
-class FeedbackState(TypedDict):
-    analysis: dict
-    evidence: dict
-    feedback: str
-    warnings: list[str]
-```
+## Ly Do Khong Dung VLM Cho Arrow
 
-### Node: build_evidence
+Thu nghiem thuc te cho thay VLM co the tra `x/y` hop le nhung diem do nam tren nen anh, ghe, san tap, hoac vung khong phai co the. Voi ung dung coaching, arrow sai vi tri gay nham lan hon la khong co arrow.
 
-Input: full result from `analyze_pushup()`.
+Vi vay:
 
-Output: compact evidence object for the LLM.
+- Rule engine quyet dinh `primary_error`.
+- Landmark cua frame loi quyet dinh target arrow.
+- VLM chi bo sung cau feedback de nguoi dung de hieu hon.
 
-Keep only:
+## Validation Va Fallback
 
-- overall score
-- student rep count
-- expert rep count
-- main errors with count/severity/guidance
-- top 3 weakest reps
-- rep-level score and error labels
+`feedback_graph.py` co cac lop bao ve:
 
-Do not send image bytes or video paths to the text LLM.
+- Bo qua VLM neu thieu API key.
+- Retry mot lan neu response khong parse duoc JSON.
+- Phat hien response bi cat do `finish_reason == "length"`.
+- Trim feedback qua dai.
+- Fallback ve feedback rong neu VLM loi, de rule-based feedback van hien thi.
 
-### Node: generate_feedback
+## Ten Truong Payload
 
-Use `ChatNVIDIA` and a strict prompt.
+Payload hien tai van giu ten `llm_feedback`, `llm_feedback_source`, `llm_feedback_error` de tranh refactor rong. Ve mat y nghia san pham, day la VLM feedback. UI da hien thi la `Feedback tu VLM`.
 
-Prompt rules:
+## Cach Test
 
-- Vietnamese only.
-- Maximum 120-150 words.
-- Do not invent errors outside `evidence`.
-- Mention the main repeated error first.
-- Include one correction cue for the next set.
-- Include one drill.
-- If no errors, encourage maintenance and tempo control.
-
-### Node: validate_feedback
-
-Fast deterministic validation:
-
-- If empty, use fallback summary.
-- If too long, trim or ask model to rewrite shorter.
-- If it mentions an error not in `main_errors` or `rep_results`, discard and use fallback.
-
-## Integration Points
-
-Add a new file:
-
-```text
-push_up/feedback_graph.py
-```
-
-Expose:
-
-```python
-def generate_coach_feedback(analysis_result: dict) -> str:
-    ...
-```
-
-Then in `push_up/analysis_service.py`, after `payload` is built:
-
-```python
-payload["coach_feedback"] = generate_coach_feedback(payload)
-```
-
-In `reflex_frontend/state.py`, add:
-
-```python
-coach_feedback: str = ""
-```
-
-Set it after analysis:
-
-```python
-self.coach_feedback = result.get("coach_feedback", "")
-```
-
-In `reflex_frontend/ui.py`, show it in `results_panel()`.
-
-## Why Not Let LLM Decide The Error Location?
-
-The arrow location should remain deterministic.
-
-Correct responsibility split:
-
-```text
-Rule engine -> decides error type
-Landmark mapping -> decides arrow target
-OpenCV -> draws arrow
-LLM -> explains how to fix
-```
-
-This avoids hallucinated arrows and keeps the UI explainable.
-
-## Test Plan
-
-Run:
+Mac dinh batch test tat VLM:
 
 ```powershell
-python scripts/run_pushup_eval_tests.py
+python scripts\run_pushup_eval_tests.py
 ```
 
-Expected behavior:
+Bat VLM that:
 
-- `template_vs_template`: near-perfect score, no major errors.
-- `hv01_cuoi_dau_thap`: main error should be head misalignment.
-- `hv01_hit_nua_rep`: main error should include not deep enough.
-- `hv01_khong_gong_bung`: main error should include body alignment or hip sag.
-- `hv01_mong_cao`: main error should be hip pike.
-- `hv01_rep_sai_rep_dung`: mixed good and bad reps.
-- `hv01_tap_dung`: no major errors.
-- `hv02_tap_dung`: should auto-flip orientation and produce no major errors.
-- `vo_teakwondo`: should be rejected as not push-up.
+```powershell
+python scripts\run_pushup_eval_tests.py --save-artifacts --enable-vlm
+```
 
-Log should include:
-
-- compared video names
-- detected orientation
-- overall score
-- student/expert rep count
-- per-rep score
-- per-rep errors
-
+Khi bat VLM, can dam bao `.env` co `NVIDIA_API_KEY` hop le.

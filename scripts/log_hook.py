@@ -16,6 +16,7 @@ from pathlib import Path
 
 # Vietnam timezone (used by existing logs)
 VN_TZ = timezone(timedelta(hours=7))
+DEFAULT_STUDENT_EMAIL = 'akirahoang617@gmail.com'
 
 # Typical artifacts when UTF-8 bytes are decoded with a legacy codepage first.
 MOJIBAKE_TOKENS = ('Ã', 'Â', 'Ä', 'Å', 'Æ', 'â€', 'á»')
@@ -97,6 +98,7 @@ def _get_git_metadata() -> dict:
         except Exception:
             pass
 
+    metadata['student'] = os.getenv('AI_LOG_STUDENT_EMAIL') or DEFAULT_STUDENT_EMAIL or metadata['student']
     return metadata
 
 
@@ -111,6 +113,130 @@ def _write_entry(entry: dict) -> None:
     except Exception as e:
         print(f"Error writing to log file: {e}")
         raise
+
+
+def _read_existing_keys() -> set[tuple[str, str, str]]:
+    log_file = Path(os.getenv('AI_LOG_DIR', '.ai-log')) / 'session.jsonl'
+    keys: set[tuple[str, str, str]] = set()
+    if not log_file.exists():
+        return keys
+
+    try:
+        with open(log_file, 'r', encoding='utf-8') as f:
+            for line in f:
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                keys.add((
+                    str(item.get('tool', '')),
+                    str(item.get('session_id', '')),
+                    str(item.get('prompt', '')),
+                ))
+    except Exception:
+        pass
+    return keys
+
+
+def _extract_text_from_content(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts = []
+        for item in content:
+            if isinstance(item, dict) and isinstance(item.get('text'), str):
+                parts.append(item['text'])
+        return '\n'.join(parts)
+    return ''
+
+
+def _latest_codex_session_file() -> Path | None:
+    root = Path(os.getenv('CODEX_HOME', Path.home() / '.codex')) / 'sessions'
+    if not root.exists():
+        return None
+
+    candidates = list(root.rglob('rollout-*.jsonl'))
+    if not candidates:
+        return None
+    return max(candidates, key=lambda path: path.stat().st_mtime)
+
+
+def _extract_codex_prompt_from_session(path: Path) -> dict | None:
+    cwd = str(Path.cwd()).lower()
+    session_id = path.stem
+    current_cwd = ''
+    last_prompt = ''
+    model = ''
+
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            for line in f:
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+
+                payload = item.get('payload') or {}
+                if item.get('type') == 'turn_context':
+                    current_cwd = str(payload.get('cwd', '')).lower()
+                    model = str(payload.get('model') or model)
+                    continue
+
+                if current_cwd and current_cwd != cwd:
+                    continue
+
+                if payload.get('type') == 'user_message':
+                    message = str(payload.get('message', '')).strip()
+                    if message:
+                        last_prompt = message
+                    continue
+
+                if payload.get('type') == 'message' and payload.get('role') == 'user':
+                    message = _extract_text_from_content(payload.get('content')).strip()
+                    if message:
+                        last_prompt = message
+    except Exception:
+        return None
+
+    if not last_prompt:
+        return None
+    return {
+        'session_id': session_id,
+        'model': model,
+        'prompt': last_prompt,
+    }
+
+
+def _log_latest_codex_session() -> bool:
+    session_file = _latest_codex_session_file()
+    if not session_file:
+        return False
+
+    extracted = _extract_codex_prompt_from_session(session_file)
+    if not extracted:
+        return False
+
+    prompt = _fix_mojibake_text(extracted['prompt'])[:1000]
+    key = ('codex', extracted['session_id'], prompt)
+    if key in _read_existing_keys():
+        return True
+
+    meta = _get_git_metadata()
+    entry = {
+        'ts': datetime.now(VN_TZ).isoformat(),
+        'tool': 'codex',
+        'event': 'codex_session_fallback',
+        'session_id': extracted['session_id'],
+        'model': extracted['model'],
+        'repo': meta['repo'],
+        'branch': meta['branch'],
+        'commit': meta['commit'],
+        'student': meta['student'],
+        'prompt': prompt,
+        'response_summary': '',
+    }
+    _write_entry(entry)
+    return True
 
 
 def _make_entry(prompt: str, response: str, tool: str = 'manual') -> dict:
@@ -142,8 +268,16 @@ def main() -> None:
         return
 
     # 2️⃣ Otherwise read from stdin (piped JSON). If nothing comes in, exit silently.
+    parser_tool = None
+    if '--tool' in sys.argv:
+        idx = sys.argv.index('--tool')
+        if idx + 1 < len(sys.argv):
+            parser_tool = sys.argv[idx + 1]
+
     raw = _read_stdin_text().strip()
     if not raw:
+        if parser_tool == 'codex':
+            _log_latest_codex_session()
         sys.exit(0)
 
     raw = _fix_mojibake_text(raw)
@@ -152,12 +286,6 @@ def main() -> None:
     except json.JSONDecodeError:
         sys.exit(0)
 
-    # Detect tool name – honour explicit flag if provided.
-    parser_tool = None
-    if '--tool' in sys.argv:
-        idx = sys.argv.index('--tool')
-        if idx + 1 < len(sys.argv):
-            parser_tool = sys.argv[idx + 1]
     tool = parser_tool or os.getenv('AI_TOOL_NAME', 'manual')
 
     meta = _get_git_metadata()
