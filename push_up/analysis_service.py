@@ -14,6 +14,12 @@ import numpy as np
 from push_up.evaluator import PushUpEvaluator
 from push_up.feedback_graph import generate_rep_visual_feedback
 from push_up.processor import VideoProcessor
+from push_up.template_registry import (
+    DEFAULT_TEMPLATE_ID,
+    get_template,
+    resolve_template_video_path,
+    safe_template_id,
+)
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -50,14 +56,17 @@ ARROW_LABELS = {
 SEVERITY_RANK = {"high": 3, "medium": 2, "low": 1}
 
 
-def template_cache_exists() -> bool:
-    return TEMPLATE_CACHE.exists()
+def template_cache_exists(template_id: str | None = None) -> bool:
+    return _template_cache_path(template_id).exists()
 
 
-def prepare_template_cache(force: bool = False) -> dict:
-    TEMPLATE_CACHE.parent.mkdir(parents=True, exist_ok=True)
-    if TEMPLATE_CACHE.exists() and not force:
-        with TEMPLATE_CACHE.open("rb") as file:
+def prepare_template_cache(template_id: str | None = None, force: bool = False) -> dict:
+    template = get_template(template_id)
+    template_source = resolve_template_video_path(template)
+    template_cache = _template_cache_path(template["id"])
+    template_cache.parent.mkdir(parents=True, exist_ok=True)
+    if template_cache.exists() and not force:
+        with template_cache.open("rb") as file:
             cache_payload = pickle.load(file)
         if Path(cache_payload.get("source", "")).exists():
             return cache_payload
@@ -65,22 +74,26 @@ def prepare_template_cache(force: bool = False) -> dict:
         # The cache can be committed or moved across machines. Keep the
         # expensive landmark cache, but refresh the source video path so later
         # frame extraction does not point at another developer's absolute path.
-        cache_payload["source"] = str(TEMPLATE_SOURCE)
-        with TEMPLATE_CACHE.open("wb") as file:
+        cache_payload["source"] = str(template_source)
+        cache_payload["template_id"] = template["id"]
+        cache_payload["template_title"] = template["title"]
+        with template_cache.open("wb") as file:
             pickle.dump(cache_payload, file)
         return cache_payload
 
     processor = VideoProcessor()
-    template_data, _ = processor.process_video_from_path(str(TEMPLATE_SOURCE))
+    template_data, _ = processor.process_video_from_path(str(template_source))
     evaluator = PushUpEvaluator()
     evaluation = evaluator.evaluate(template_data, template_data)
     cache_payload = {
-        "source": str(TEMPLATE_SOURCE),
+        "source": str(template_source),
+        "template_id": template["id"],
+        "template_title": template["title"],
         "prepared_at": datetime.utcnow().isoformat(),
         "template_data": template_data,
         "template_rep_count": evaluation["ex_reps_count"] if not evaluation.get("error") else 0,
     }
-    with TEMPLATE_CACHE.open("wb") as file:
+    with template_cache.open("wb") as file:
         pickle.dump(cache_payload, file)
     return cache_payload
 
@@ -90,6 +103,7 @@ def analyze_pushup(
     upload_root: str | Path | None = None,
     *,
     save_artifacts: bool = False,
+    template_id: str | None = None,
 ) -> dict:
     """Analyze one student video.
 
@@ -98,7 +112,7 @@ def analyze_pushup(
     """
     upload_root = Path(upload_root) if upload_root is not None else DEBUG_ARTIFACTS_ROOT
     student_video_path = Path(student_video_path)
-    cache_payload = prepare_template_cache()
+    cache_payload = prepare_template_cache(template_id)
     processor = VideoProcessor()
     evaluator = PushUpEvaluator()
 
@@ -106,6 +120,8 @@ def analyze_pushup(
     template_video_path = Path(cache_payload.get("source") or TEMPLATE_SOURCE)
     if not template_video_path.exists():
         template_video_path = TEMPLATE_SOURCE
+    selected_template_id = str(cache_payload.get("template_id") or DEFAULT_TEMPLATE_ID)
+    selected_template_title = str(cache_payload.get("template_title") or "Hít đất chuẩn")
 
     run_id = ""
     run_dir: Path | None = None
@@ -120,6 +136,8 @@ def analyze_pushup(
             "error": "Không nhận diện được tư thế hít đất trong video. Vui lòng quay rõ toàn thân, đủ sáng và thử lại.",
             "exercise": "pushup",
             "exercise_label": "Hít đất / Push-up",
+            "template_id": selected_template_id,
+            "template_title": selected_template_title,
             "student_video_path": _safe_relative_path(student_video_path, upload_root),
         }
         if save_artifacts and run_dir is not None:
@@ -140,6 +158,8 @@ def analyze_pushup(
             "error": result["error"],
             "exercise": "pushup",
             "exercise_label": "Hít đất / Push-up",
+            "template_id": selected_template_id,
+            "template_title": selected_template_title,
             "student_video_path": _safe_relative_path(student_video_path, upload_root),
         }
         if save_artifacts and run_dir is not None:
@@ -255,6 +275,8 @@ def analyze_pushup(
         "error": None,
         "exercise": "pushup",
         "exercise_label": "Hít đất / Push-up",
+        "template_id": selected_template_id,
+        "template_title": selected_template_title,
         "overall_score": round(float(result["overall_score"]), 4),
         "overall_score_pct": round(float(result["overall_score"]) * 100, 1),
         "student_reps": int(result["st_reps_count"]),
@@ -281,6 +303,13 @@ def analyze_pushup(
         )
 
     return payload
+
+
+def _template_cache_path(template_id: str | None = None) -> Path:
+    normalized_id = safe_template_id(template_id or DEFAULT_TEMPLATE_ID)
+    if normalized_id == DEFAULT_TEMPLATE_ID:
+        return TEMPLATE_CACHE
+    return BASE_DIR / "data" / "processed" / f"pushup_template_{normalized_id}.pkl"
 
 
 def _write_video_test_run_log(

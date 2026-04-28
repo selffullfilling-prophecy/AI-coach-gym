@@ -7,14 +7,22 @@ import uuid
 
 import reflex as rx
 
+from push_up.auth_store import authenticate, create_user, init_auth_db
 from push_up.analysis_service import (
     analyze_pushup,
     prepare_template_cache,
     template_cache_exists,
 )
+from push_up.template_registry import (
+    DEFAULT_TEMPLATE_ID,
+    create_template,
+    list_templates,
+    template_public_url,
+)
 
 
 UPLOAD_ID = "student-upload"
+ADMIN_TEMPLATE_UPLOAD_ID = "admin-template-upload"
 
 
 def _safe_name(filename: str) -> str:
@@ -23,6 +31,22 @@ def _safe_name(filename: str) -> str:
 
 
 class AnalysisState(rx.State):
+    current_username: str = ""
+    current_role: str = "user"
+    auth_username: str = ""
+    auth_password: str = ""
+    auth_error: str = ""
+
+    template_options: list[dict] = []
+    selected_template_id: str = DEFAULT_TEMPLATE_ID
+    selected_template_title: str = "Hít đất chuẩn"
+    selected_template_public_url: str = "/push_up_template.mp4"
+
+    admin_template_title: str = ""
+    admin_template_description: str = ""
+    admin_uploading_template: bool = False
+    admin_template_error: str = ""
+
     template_ready: bool = False
     template_loading: bool = False
     template_status: str = "Đang chuẩn bị"
@@ -58,12 +82,31 @@ class AnalysisState(rx.State):
         return bool(self.rep_results)
 
     @rx.var
+    def is_authenticated(self) -> bool:
+        return bool(self.current_username)
+
+    @rx.var
+    def is_admin(self) -> bool:
+        return self.current_role == "admin"
+
+    @rx.var
     def analysis_disabled(self) -> bool:
-        return self.is_processing or self.is_uploading or not self.student_video_temp_path
+        return (
+            self.is_processing
+            or self.is_uploading
+            or not self.current_username
+            or not self.student_video_temp_path
+        )
+
+    def load_app_state(self):
+        init_auth_db()
+        self._refresh_templates()
 
     def load_pushup_page(self):
+        init_auth_db()
+        self._refresh_templates()
         _cleanup_stale_temp_files()
-        if template_cache_exists():
+        if template_cache_exists(self.selected_template_id):
             self.template_ready = True
             self.template_loading = False
             self.template_status = "Sẵn sàng"
@@ -77,11 +120,122 @@ class AnalysisState(rx.State):
 
     @rx.event(background=True)
     async def prepare_template_background(self):
-        await rx.run_in_thread(prepare_template_cache)
+        async with self:
+            selected_template_id = self.selected_template_id
+        await rx.run_in_thread(lambda: prepare_template_cache(selected_template_id))
         async with self:
             self.template_ready = True
             self.template_loading = False
             self.template_status = "Sẵn sàng"
+
+    def set_auth_username(self, value: str):
+        self.auth_username = value
+        self.auth_error = ""
+
+    def set_auth_password(self, value: str):
+        self.auth_password = value
+        self.auth_error = ""
+
+    def login(self):
+        user = authenticate(self.auth_username, self.auth_password)
+        if not user:
+            self.auth_error = "Tên đăng nhập hoặc mật khẩu không đúng."
+            return rx.toast(self.auth_error, level="error")
+
+        self.current_username = user["username"]
+        self.current_role = user["role"]
+        self.auth_password = ""
+        self.auth_error = ""
+        self._refresh_templates()
+        return rx.toast("Đã đăng nhập.", level="success")
+
+    def register_user(self):
+        try:
+            user = create_user(self.auth_username, self.auth_password, role="user")
+        except ValueError as exc:
+            self.auth_error = str(exc)
+            return rx.toast(self.auth_error, level="error")
+
+        self.current_username = user["username"]
+        self.current_role = user["role"]
+        self.auth_password = ""
+        self.auth_error = ""
+        self._refresh_templates()
+        return rx.toast("Đã tạo tài khoản user.", level="success")
+
+    def logout(self):
+        self.current_username = ""
+        self.current_role = "user"
+        self.auth_username = ""
+        self.auth_password = ""
+        self.auth_error = ""
+        return rx.toast("Đã đăng xuất.", level="info")
+
+    def set_admin_template_title(self, value: str):
+        self.admin_template_title = value
+        self.admin_template_error = ""
+
+    def set_admin_template_description(self, value: str):
+        self.admin_template_description = value
+        self.admin_template_error = ""
+
+    async def upload_admin_template(self, files: list[rx.UploadFile]):
+        if self.current_role != "admin":
+            return rx.toast("Chỉ admin mới được thêm video mẫu.", level="error")
+        if not files:
+            return rx.toast("Chưa có video mẫu nào được chọn.", level="warning")
+
+        self.admin_uploading_template = True
+        self.admin_template_error = ""
+        video = files[0]
+        safe_name = _safe_name(video.filename or "sample-video.mp4")
+
+        upload_root = Path(rx.get_upload_dir())
+        temp_dir = upload_root / "admin-samples"
+        temp_dir.mkdir(parents=True, exist_ok=True)
+        temp_path = temp_dir / f"{uuid.uuid4().hex[:10]}-{safe_name}"
+        temp_path.write_bytes(await video.read())
+
+        try:
+            title = self.admin_template_title.strip() or Path(safe_name).stem.replace("-", " ")
+            template = create_template(
+                title=title,
+                description=self.admin_template_description,
+                source_path=temp_path,
+                original_filename=video.filename or safe_name,
+                created_by=self.current_username or "admin",
+            )
+        except (OSError, ValueError) as exc:
+            self.admin_template_error = str(exc)
+            self.admin_uploading_template = False
+            _delete_path(str(temp_path))
+            return rx.toast(self.admin_template_error, level="error")
+
+        _delete_path(str(temp_path))
+        self.admin_template_title = ""
+        self.admin_template_description = ""
+        self.admin_uploading_template = False
+        self._refresh_templates()
+        self._apply_selected_template(template["id"])
+
+        return [
+            rx.clear_selected_files(ADMIN_TEMPLATE_UPLOAD_ID),
+            rx.toast("Đã thêm video mẫu.", level="success"),
+        ]
+
+    def select_template(self, template_id: str):
+        self._apply_selected_template(template_id)
+        self._clear_results()
+        if template_cache_exists(self.selected_template_id):
+            self.template_ready = True
+            self.template_loading = False
+            self.template_status = "Sẵn sàng"
+            return rx.toast("Đã chọn video mẫu.", level="success")
+
+        self.template_ready = False
+        self.template_loading = True
+        self.template_status = "Đang chuẩn bị"
+        return [AnalysisState.prepare_template_background, rx.toast("Đã chọn video mẫu.", level="success")]
 
     async def upload_student_video(self, files: list[rx.UploadFile]):
         if not files:
@@ -137,6 +291,8 @@ class AnalysisState(rx.State):
         self.rep_results = []
 
     def start_analysis(self):
+        if not self.current_username:
+            return rx.toast("Vui lòng đăng nhập trước khi phân tích.", level="warning")
         if not self.student_video_temp_path:
             return rx.toast("Vui lòng chọn video trước khi phân tích.", level="warning")
 
@@ -150,6 +306,7 @@ class AnalysisState(rx.State):
     async def run_analysis(self):
         async with self:
             student_temp_path = self.student_video_temp_path
+            selected_template_id = self.selected_template_id
             self.progress_value = 35
             self.progress_label = "Đang nhận diện tư thế..."
 
@@ -159,7 +316,12 @@ class AnalysisState(rx.State):
 
         upload_root = Path(rx.get_upload_dir())
         result = await rx.run_in_thread(
-            lambda: analyze_pushup(student_temp_path, upload_root, save_artifacts=True)
+            lambda: analyze_pushup(
+                student_temp_path,
+                upload_root,
+                save_artifacts=True,
+                template_id=selected_template_id,
+            )
         )
 
         if result.get("error"):
@@ -214,6 +376,36 @@ class AnalysisState(rx.State):
             _delete_path(str(path))
         for parent in parents:
             _delete_empty_dir(parent)
+
+    def _refresh_templates(self):
+        templates = list_templates(exercise="pushup", active_only=True)
+        self.template_options = templates
+        if not any(template["id"] == self.selected_template_id for template in templates):
+            self.selected_template_id = templates[0]["id"] if templates else DEFAULT_TEMPLATE_ID
+        self._apply_selected_template(self.selected_template_id)
+
+    def _apply_selected_template(self, template_id: str):
+        templates = self.template_options or list_templates(exercise="pushup", active_only=True)
+        template = next((item for item in templates if item["id"] == template_id), None)
+        if template is None:
+            template = templates[0] if templates else {}
+        self.selected_template_id = template.get("id", DEFAULT_TEMPLATE_ID)
+        self.selected_template_title = template.get("title", "Hít đất chuẩn")
+        self.selected_template_public_url = template_public_url(template)
+
+    def _clear_results(self):
+        self._delete_analysis_artifacts()
+        self.analysis_artifact_relpaths = []
+        self.analysis_error = ""
+        self.overall_score_pct = 0.0
+        self.student_reps = 0
+        self.expert_reps = 0
+        self.good_reps = 0
+        self.serious_reps = 0
+        self.summary = ""
+        self.coach_feedback = ""
+        self.main_errors = []
+        self.rep_results = []
 
 
 def _delete_path(path: str) -> None:
