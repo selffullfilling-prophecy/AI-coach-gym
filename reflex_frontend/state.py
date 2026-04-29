@@ -55,6 +55,7 @@ class AnalysisState(rx.State):
     student_video_temp_path: str = ""
     student_video_preview_relpath: str = ""
     analysis_artifact_relpaths: list[str] = []
+    analysis_owner_username: str = ""
 
     is_uploading: bool = False
     is_processing: bool = False
@@ -142,6 +143,8 @@ class AnalysisState(rx.State):
             self.auth_error = "Tên đăng nhập hoặc mật khẩu không đúng."
             return rx.toast(self.auth_error, level="error")
 
+        if self.current_username != user["username"]:
+            self._clear_account_scoped_state()
         self.current_username = user["username"]
         self.current_role = user["role"]
         self.auth_password = ""
@@ -156,6 +159,8 @@ class AnalysisState(rx.State):
             self.auth_error = str(exc)
             return rx.toast(self.auth_error, level="error")
 
+        if self.current_username != user["username"]:
+            self._clear_account_scoped_state()
         self.current_username = user["username"]
         self.current_role = user["role"]
         self.auth_password = ""
@@ -164,6 +169,7 @@ class AnalysisState(rx.State):
         return [rx.toast("Đã tạo tài khoản user.", level="success"), rx.redirect("/")]
 
     def logout(self):
+        self._clear_account_scoped_state()
         self.current_username = ""
         self.current_role = "user"
         self.auth_username = ""
@@ -258,6 +264,7 @@ class AnalysisState(rx.State):
         self.student_video_name = video.filename or safe_name
         self.student_video_temp_path = str(temp_path)
         self.student_video_preview_relpath = relpath.as_posix()
+        self.analysis_owner_username = self.current_username
         self.analysis_artifact_relpaths = []
         self.overall_score_pct = 0.0
         self.student_reps = 0
@@ -278,6 +285,7 @@ class AnalysisState(rx.State):
         self.student_video_name = ""
         self.student_video_temp_path = ""
         self.student_video_preview_relpath = ""
+        self.analysis_owner_username = ""
         self.analysis_artifact_relpaths = []
         self.analysis_error = ""
         self.overall_score_pct = 0.0
@@ -307,6 +315,7 @@ class AnalysisState(rx.State):
         async with self:
             student_temp_path = self.student_video_temp_path
             selected_template_id = self.selected_template_id
+            analysis_owner_username = self.current_username
             self.progress_value = 35
             self.progress_label = "Đang nhận diện tư thế..."
 
@@ -326,6 +335,11 @@ class AnalysisState(rx.State):
 
         if result.get("error"):
             async with self:
+                if (
+                    self.current_username != analysis_owner_username
+                    or self.student_video_temp_path != student_temp_path
+                ):
+                    return None
                 self.analysis_error = result["error"]
                 self.is_processing = False
                 self.progress_label = ""
@@ -345,6 +359,14 @@ class AnalysisState(rx.State):
                     artifact_paths.append(path)
 
         async with self:
+            if (
+                self.current_username != analysis_owner_username
+                or self.student_video_temp_path != student_temp_path
+            ):
+                upload_root = Path(rx.get_upload_dir())
+                for relpath in artifact_paths:
+                    _delete_path(str(upload_root / relpath))
+                return None
             self.template_ready = True
             self.template_loading = False
             self.template_status = "Sẵn sàng"
@@ -358,6 +380,7 @@ class AnalysisState(rx.State):
             self.main_errors = result["main_errors"]
             self.rep_results = rep_results
             self.analysis_artifact_relpaths = artifact_paths
+            self.analysis_owner_username = analysis_owner_username
             self.progress_value = 100
             self.progress_label = "Đã hoàn tất phân tích."
             self.is_processing = False
@@ -406,6 +429,33 @@ class AnalysisState(rx.State):
         self.coach_feedback = ""
         self.main_errors = []
         self.rep_results = []
+
+    def _clear_account_scoped_state(self):
+        self._delete_student_temp_file()
+        self._delete_analysis_artifacts()
+        self.student_video_name = ""
+        self.student_video_temp_path = ""
+        self.student_video_preview_relpath = ""
+        self.analysis_artifact_relpaths = []
+        self.analysis_owner_username = ""
+        self.is_uploading = False
+        self.is_processing = False
+        self.progress_label = ""
+        self.progress_value = 0
+        self.analysis_error = ""
+        self.overall_score_pct = 0.0
+        self.student_reps = 0
+        self.expert_reps = 0
+        self.good_reps = 0
+        self.serious_reps = 0
+        self.summary = ""
+        self.coach_feedback = ""
+        self.main_errors = []
+        self.rep_results = []
+        self.admin_template_title = ""
+        self.admin_template_description = ""
+        self.admin_uploading_template = False
+        self.admin_template_error = ""
 
 
 def _delete_path(path: str) -> None:
