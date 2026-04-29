@@ -14,6 +14,12 @@ import numpy as np
 from push_up.evaluator import PushUpEvaluator
 from push_up.feedback_graph import generate_rep_visual_feedback
 from push_up.processor import VideoProcessor
+from push_up.template_registry import (
+    DEFAULT_TEMPLATE_ID,
+    get_template,
+    resolve_template_video_path,
+    safe_template_id,
+)
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -50,14 +56,17 @@ ARROW_LABELS = {
 SEVERITY_RANK = {"high": 3, "medium": 2, "low": 1}
 
 
-def template_cache_exists() -> bool:
-    return TEMPLATE_CACHE.exists()
+def template_cache_exists(template_id: str | None = None) -> bool:
+    return _template_cache_path(template_id).exists()
 
 
-def prepare_template_cache(force: bool = False) -> dict:
-    TEMPLATE_CACHE.parent.mkdir(parents=True, exist_ok=True)
-    if TEMPLATE_CACHE.exists() and not force:
-        with TEMPLATE_CACHE.open("rb") as file:
+def prepare_template_cache(template_id: str | None = None, force: bool = False) -> dict:
+    template = get_template(template_id)
+    template_source = resolve_template_video_path(template)
+    template_cache = _template_cache_path(template["id"])
+    template_cache.parent.mkdir(parents=True, exist_ok=True)
+    if template_cache.exists() and not force:
+        with template_cache.open("rb") as file:
             cache_payload = pickle.load(file)
         if Path(cache_payload.get("source", "")).exists():
             return cache_payload
@@ -65,22 +74,26 @@ def prepare_template_cache(force: bool = False) -> dict:
         # The cache can be committed or moved across machines. Keep the
         # expensive landmark cache, but refresh the source video path so later
         # frame extraction does not point at another developer's absolute path.
-        cache_payload["source"] = str(TEMPLATE_SOURCE)
-        with TEMPLATE_CACHE.open("wb") as file:
+        cache_payload["source"] = str(template_source)
+        cache_payload["template_id"] = template["id"]
+        cache_payload["template_title"] = template["title"]
+        with template_cache.open("wb") as file:
             pickle.dump(cache_payload, file)
         return cache_payload
 
     processor = VideoProcessor()
-    template_data, _ = processor.process_video_from_path(str(TEMPLATE_SOURCE))
+    template_data, _ = processor.process_video_from_path(str(template_source))
     evaluator = PushUpEvaluator()
     evaluation = evaluator.evaluate(template_data, template_data)
     cache_payload = {
-        "source": str(TEMPLATE_SOURCE),
+        "source": str(template_source),
+        "template_id": template["id"],
+        "template_title": template["title"],
         "prepared_at": datetime.utcnow().isoformat(),
         "template_data": template_data,
         "template_rep_count": evaluation["ex_reps_count"] if not evaluation.get("error") else 0,
     }
-    with TEMPLATE_CACHE.open("wb") as file:
+    with template_cache.open("wb") as file:
         pickle.dump(cache_payload, file)
     return cache_payload
 
@@ -90,6 +103,7 @@ def analyze_pushup(
     upload_root: str | Path | None = None,
     *,
     save_artifacts: bool = False,
+    template_id: str | None = None,
 ) -> dict:
     """Analyze one student video.
 
@@ -98,7 +112,7 @@ def analyze_pushup(
     """
     upload_root = Path(upload_root) if upload_root is not None else DEBUG_ARTIFACTS_ROOT
     student_video_path = Path(student_video_path)
-    cache_payload = prepare_template_cache()
+    cache_payload = prepare_template_cache(template_id)
     processor = VideoProcessor()
     evaluator = PushUpEvaluator()
 
@@ -106,6 +120,8 @@ def analyze_pushup(
     template_video_path = Path(cache_payload.get("source") or TEMPLATE_SOURCE)
     if not template_video_path.exists():
         template_video_path = TEMPLATE_SOURCE
+    selected_template_id = str(cache_payload.get("template_id") or DEFAULT_TEMPLATE_ID)
+    selected_template_title = str(cache_payload.get("template_title") or "Hít đất chuẩn")
 
     run_id = ""
     run_dir: Path | None = None
@@ -115,12 +131,35 @@ def analyze_pushup(
         run_dir.mkdir(parents=True, exist_ok=True)
 
     student_data, _ = processor.process_video_from_path(str(student_video_path))
+    if not student_data:
+        payload = {
+            "error": "Không nhận diện được tư thế hít đất trong video. Vui lòng quay rõ toàn thân, đủ sáng và thử lại.",
+            "exercise": "pushup",
+            "exercise_label": "Hít đất / Push-up",
+            "template_id": selected_template_id,
+            "template_title": selected_template_title,
+            "student_video_path": _safe_relative_path(student_video_path, upload_root),
+        }
+        if save_artifacts and run_dir is not None:
+            with (run_dir / "result.json").open("w", encoding="utf-8") as file:
+                json.dump(payload, file, ensure_ascii=False, indent=2)
+            _write_video_test_run_log(
+                payload=payload,
+                run_id=run_id,
+                run_dir=run_dir,
+                student_video_path=student_video_path,
+                template_video_path=template_video_path,
+            )
+        return payload
+
     result = evaluator.evaluate(expert_data, student_data)
     if result.get("error"):
         payload = {
             "error": result["error"],
             "exercise": "pushup",
             "exercise_label": "Hít đất / Push-up",
+            "template_id": selected_template_id,
+            "template_title": selected_template_title,
             "student_video_path": _safe_relative_path(student_video_path, upload_root),
         }
         if save_artifacts and run_dir is not None:
@@ -236,6 +275,8 @@ def analyze_pushup(
         "error": None,
         "exercise": "pushup",
         "exercise_label": "Hít đất / Push-up",
+        "template_id": selected_template_id,
+        "template_title": selected_template_title,
         "overall_score": round(float(result["overall_score"]), 4),
         "overall_score_pct": round(float(result["overall_score"]) * 100, 1),
         "student_reps": int(result["st_reps_count"]),
@@ -262,6 +303,13 @@ def analyze_pushup(
         )
 
     return payload
+
+
+def _template_cache_path(template_id: str | None = None) -> Path:
+    normalized_id = safe_template_id(template_id or DEFAULT_TEMPLATE_ID)
+    if normalized_id == DEFAULT_TEMPLATE_ID:
+        return TEMPLATE_CACHE
+    return BASE_DIR / "data" / "processed" / f"pushup_template_{normalized_id}.pkl"
 
 
 def _write_video_test_run_log(
@@ -342,6 +390,7 @@ def _save_pose_frame(
     if frame is None:
         return []
 
+    frame = _remove_source_status_badge(frame)
     _, landmarks = processor.engine.extract_kinematics(frame.copy(), is_static=True)
     landmark_points = _landmarks_to_points(landmarks) if landmarks else []
     if landmarks:
@@ -352,6 +401,62 @@ def _save_pose_frame(
         )
     cv2.imwrite(str(destination), frame)
     return landmark_points
+
+
+def _remove_source_status_badge(frame):
+    """Remove pre-existing check/cross badges baked into some test videos.
+
+    Some source clips already contain a large white square with a green check or
+    red cross near the top of the frame. Those source labels can contradict the
+    current rule-based arrow, so strip them before drawing our own annotations.
+    """
+    height, width = frame.shape[:2]
+    search_y_max = int(height * 0.45)
+    if search_y_max <= 0:
+        return frame
+
+    search = frame[:search_y_max]
+    white_mask = cv2.inRange(search, np.array([235, 235, 235]), np.array([255, 255, 255]))
+    contours, _ = cv2.findContours(white_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return frame
+
+    hsv = cv2.cvtColor(search, cv2.COLOR_BGR2HSV)
+    green_mask = cv2.inRange(hsv, np.array([35, 60, 60]), np.array([90, 255, 255]))
+    red_mask_low = cv2.inRange(hsv, np.array([0, 70, 60]), np.array([12, 255, 255]))
+    red_mask_high = cv2.inRange(hsv, np.array([170, 70, 60]), np.array([180, 255, 255]))
+    symbol_mask = cv2.bitwise_or(green_mask, cv2.bitwise_or(red_mask_low, red_mask_high))
+
+    cleanup_mask = np.zeros((height, width), dtype=np.uint8)
+    min_area = max(900, int(width * height * 0.0004))
+    max_area = int(width * height * 0.04)
+    for contour in contours:
+        x, y, box_w, box_h = cv2.boundingRect(contour)
+        area = box_w * box_h
+        if area < min_area or area > max_area:
+            continue
+        aspect = box_w / box_h if box_h else 0
+        if not 0.55 <= aspect <= 1.8:
+            continue
+
+        pad_x = max(12, int(box_w * 0.12))
+        pad_y = max(12, int(box_h * 0.12))
+        x1 = _clamp(x - pad_x, 0, width - 1)
+        y1 = _clamp(y - pad_y, 0, height - 1)
+        x2 = _clamp(x + box_w + pad_x, 0, width)
+        y2 = _clamp(y + box_h + pad_y, 0, search_y_max)
+        if x2 <= x1 or y2 <= y1:
+            continue
+
+        symbol_pixels = cv2.countNonZero(symbol_mask[y1:y2, x1:x2])
+        if symbol_pixels < max(30, int(area * 0.01)):
+            continue
+        cleanup_mask[y1:y2, x1:x2] = 255
+
+    if not cv2.countNonZero(cleanup_mask):
+        return frame
+
+    return cv2.inpaint(frame, cleanup_mask, 5, cv2.INPAINT_TELEA)
 
 
 def _landmarks_to_points(landmarks) -> list[dict]:
@@ -366,12 +471,16 @@ def _landmarks_to_points(landmarks) -> list[dict]:
 
 
 def _select_student_frame_for_rep(rep: dict, student_data: list[dict]) -> dict:
+    if not student_data:
+        raise ValueError("No student pose frames available for rep frame selection")
+
     error_frame_indices = []
     for error in rep.get("errors", []):
         error_frame_indices.extend(error.get("frames", []))
 
     if not error_frame_indices:
-        return student_data[rep["w_pair"][0]]
+        fallback_index = _safe_frame_index(rep.get("w_pair", (0, 0))[0], len(student_data))
+        return student_data[fallback_index]
 
     target_frame = error_frame_indices[0]
     start, end = rep.get("range", (0, len(student_data)))
@@ -379,8 +488,16 @@ def _select_student_frame_for_rep(rep: dict, student_data: list[dict]) -> dict:
     return min(candidates, key=lambda frame: abs(frame["frame_idx"] - target_frame))
 
 
+def _safe_frame_index(index: object, length: int) -> int:
+    try:
+        parsed = int(index)
+    except (TypeError, ValueError):
+        parsed = 0
+    return _clamp(parsed, 0, length - 1)
+
+
 def _should_request_rep_visual_feedback(rep: dict, rep_errors: list[dict]) -> bool:
-    return bool(rep_errors) or float(rep.get("score", 1.0)) < 0.88
+    return bool(rep_errors)
 
 
 def _empty_rep_visual_feedback() -> dict:

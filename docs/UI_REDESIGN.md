@@ -43,7 +43,7 @@ Moi rep card hien:
 
 - `primary_error`: rule-based label, khong phai VLM.
 - `Feedback rule-based`: cau huong dan deterministic tu `ERROR_GUIDANCE`.
-- `Feedback tu VLM`: cau feedback sinh tu vision model, co the vang mat neu API loi/thieu key.
+- `Feedback tu VLM`: cau feedback sinh tu vision model cho rep co rule-based error, co the vang mat neu API loi/thieu key.
 
 ## Arrow
 
@@ -62,6 +62,8 @@ Label arrow dung tieng Viet co dau, vi du:
 - `Hông lệch khỏi trục`
 - `Cổ cúi quá mức`
 - `Hông quá cao`
+
+Mot so video test co san badge ✓/X nam trong frame nguon. Pipeline se xoa cac badge nguon nay truoc khi ve landmark va arrow de tranh truong hop anh vua co mui ten loi sai vua co dau ✓ tap on.
 
 ## Style
 

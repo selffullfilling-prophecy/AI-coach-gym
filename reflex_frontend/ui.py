@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import reflex as rx
 
-from reflex_frontend.state import AnalysisState, UPLOAD_ID
+from reflex_frontend.state import AnalysisState, ADMIN_TEMPLATE_UPLOAD_ID, UPLOAD_ID
 
 
 TEMPLATE_VIDEO_PATH = "/push_up_template.mp4"
@@ -74,18 +74,40 @@ def navbar() -> rx.Component:
             rx.hstack(
                 rx.link("Trang chủ", href="/", style=link_style),
                 rx.link("Bài tập", href="/exercises", style=link_style),
+                rx.cond(
+                    AnalysisState.is_admin,
+                    rx.link("Admin", href="/admin/templates", style=link_style),
+                    rx.fragment(),
+                ),
                 spacing="5",
             ),
-            rx.link(
-                rx.button(
-                    rx.icon("play", size=16),
-                    "Bắt đầu",
-                    background=COLORS["primary"],
-                    color="white",
-                    border_radius="10px",
-                    height="40px",
+            rx.cond(
+                AnalysisState.is_authenticated,
+                rx.hstack(
+                    badge(AnalysisState.current_role, "success"),
+                    rx.button(
+                        rx.icon("log-out", size=16),
+                        "Đăng xuất",
+                        variant="soft",
+                        color_scheme="gray",
+                        border_radius="10px",
+                        height="40px",
+                        on_click=AnalysisState.logout,
+                    ),
+                    spacing="2",
+                    align="center",
                 ),
-                href="/exercises",
+                rx.link(
+                    rx.button(
+                        rx.icon("log-in", size=16),
+                        "Đăng nhập",
+                        background=COLORS["primary"],
+                        color="white",
+                        border_radius="10px",
+                        height="40px",
+                    ),
+                    href="/login",
+                ),
             ),
             width="100%",
             align="center",
@@ -153,6 +175,7 @@ def secondary_button(label: str, icon: str, **props) -> rx.Component:
 
 
 def soft_action_button(label: str, icon: str, **props) -> rx.Component:
+    height = props.pop("height", "42px")
     return rx.button(
         rx.icon(icon, size=17),
         label,
@@ -160,7 +183,7 @@ def soft_action_button(label: str, icon: str, **props) -> rx.Component:
         color=COLORS["blue"],
         border=f"1px solid {COLORS['blue']}",
         border_radius="12px",
-        height="42px",
+        height=height,
         font_weight="800",
         _hover={"background": "#bfdbfe"},
         **props,
@@ -198,6 +221,87 @@ def home_page_content() -> rx.Component:
             align_items="center",
             padding_top="24px",
         ),
+    )
+
+
+def login_page_content() -> rx.Component:
+    return shell(
+        rx.grid(
+            rx.vstack(
+                badge("Tài khoản", "info"),
+                rx.heading("Đăng nhập", font_size="2.15rem", line_height="1.12"),
+                rx.text(
+                    "User dùng app để phân tích video. Admin có thêm quyền quản lý video mẫu.",
+                    color=COLORS["muted"],
+                    line_height="1.6",
+                    max_width="520px",
+                ),
+                spacing="3",
+                align="start",
+            ),
+            auth_panel(),
+            columns="repeat(auto-fit, minmax(320px, 1fr))",
+            gap="32px",
+            align_items="start",
+            padding_top="36px",
+        )
+    )
+
+
+def auth_panel() -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.text("Thông tin đăng nhập", font_weight="800", font_size="1.08rem"),
+            rx.input(
+                placeholder="Tên đăng nhập",
+                value=AnalysisState.auth_username,
+                on_change=AnalysisState.set_auth_username,
+                height="44px",
+                width="100%",
+            ),
+            rx.input(
+                placeholder="Mật khẩu",
+                type="password",
+                value=AnalysisState.auth_password,
+                on_change=AnalysisState.set_auth_password,
+                height="44px",
+                width="100%",
+            ),
+            rx.cond(
+                AnalysisState.auth_error != "",
+                rx.box(
+                    AnalysisState.auth_error,
+                    background=COLORS["danger_soft"],
+                    color=COLORS["danger"],
+                    border_radius="10px",
+                    padding="10px 12px",
+                    width="100%",
+                ),
+                rx.fragment(),
+            ),
+            rx.hstack(
+                primary_button("Đăng nhập", "log-in", on_click=AnalysisState.login),
+                secondary_button("Tạo user", "user-plus", on_click=AnalysisState.register_user),
+                spacing="3",
+                width="100%",
+            ),
+            rx.box(
+                rx.text("Tài khoản admin được seed từ ADMIN_USERNAME và ADMIN_PASSWORD trong .env.", color=COLORS["muted"], font_size="0.88rem"),
+                background=COLORS["surface_soft"],
+                border=f"1px solid {COLORS['border']}",
+                border_radius="12px",
+                padding="12px",
+                width="100%",
+            ),
+            spacing="4",
+            align="start",
+        ),
+        background=COLORS["surface"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="18px",
+        padding="18px",
+        width="100%",
+        box_shadow="0 16px 36px rgba(15, 23, 42, 0.06)",
     )
 
 
@@ -381,16 +485,83 @@ def video_shell(title: str, subtitle: str, right=None, *children) -> rx.Componen
 
 def sample_video_card() -> rx.Component:
     return video_shell(
-        "Video mẫu",
+        AnalysisState.selected_template_title,
         "",
         badge(AnalysisState.template_status, "success"),
         rx.video(
-            src=TEMPLATE_VIDEO_PATH,
+            src=AnalysisState.selected_template_public_url,
             controls=True,
             width="100%",
             height="300px",
             border_radius="12px",
         ),
+        template_picker(),
+    )
+
+
+def template_picker() -> rx.Component:
+    return rx.vstack(
+        rx.hstack(
+            rx.icon("list-video", size=17, color=COLORS["primary"]),
+            rx.text("Chọn video mẫu", font_weight="800", font_size="0.95rem"),
+            rx.spacer(),
+            rx.cond(
+                AnalysisState.is_admin,
+                rx.link(
+                    soft_action_button("Thêm mẫu", "plus", height="36px"),
+                    href="/admin/templates",
+                ),
+                rx.fragment(),
+            ),
+            width="100%",
+            align="center",
+        ),
+        rx.vstack(
+            rx.foreach(AnalysisState.template_options, template_choice_item),
+            spacing="2",
+            width="100%",
+            align="start",
+        ),
+        spacing="3",
+        width="100%",
+        align="start",
+    )
+
+
+def template_choice_item(template: dict) -> rx.Component:
+    return rx.box(
+        rx.hstack(
+            rx.vstack(
+                rx.text(template["title"], font_weight="800", font_size="0.92rem"),
+                rx.text(template["description"], color=COLORS["muted"], font_size="0.82rem"),
+                spacing="1",
+                align="start",
+            ),
+            rx.spacer(),
+            rx.cond(
+                AnalysisState.selected_template_id == template["id"],
+                badge("Đang dùng", "success"),
+                rx.button(
+                    rx.icon("check", size=15),
+                    "Dùng",
+                    height="34px",
+                    border_radius="10px",
+                    variant="soft",
+                    on_click=AnalysisState.select_template(template["id"]),
+                ),
+            ),
+            width="100%",
+            align="center",
+        ),
+        background=rx.cond(
+            AnalysisState.selected_template_id == template["id"],
+            COLORS["primary_soft"],
+            COLORS["surface_soft"],
+        ),
+        border=f"1px solid {COLORS['border']}",
+        border_radius="12px",
+        padding="10px 12px",
+        width="100%",
     )
 
 
@@ -477,17 +648,29 @@ def action_bar() -> rx.Component:
         rx.vstack(
             rx.hstack(
                 rx.vstack(
-                    rx.text("Sẵn sàng phân tích?", font_weight="800", font_size="1.05rem"),
+                    rx.text(
+                        rx.cond(
+                            AnalysisState.is_authenticated,
+                            "Sẵn sàng phân tích?",
+                            "Đăng nhập để phân tích",
+                        ),
+                        font_weight="800",
+                        font_size="1.05rem",
+                    ),
                     spacing="1",
                     align="start",
                 ),
                 rx.spacer(),
-                primary_button(
-                    "Phân tích",
-                    "scan-line",
-                    on_click=AnalysisState.start_analysis,
-                    disabled=AnalysisState.analysis_disabled,
-                    loading=AnalysisState.is_processing,
+                rx.cond(
+                    AnalysisState.is_authenticated,
+                    primary_button(
+                        "Phân tích",
+                        "scan-line",
+                        on_click=AnalysisState.start_analysis,
+                        disabled=AnalysisState.analysis_disabled,
+                        loading=AnalysisState.is_processing,
+                    ),
+                    rx.link(primary_button("Đăng nhập", "log-in"), href="/login"),
                 ),
                 width="100%",
                 align="center",
@@ -770,4 +953,196 @@ def status_badge(text, tone) -> rx.Component:
         ("good", badge(text, "success")),
         ("warning", badge(text, "warning")),
         badge(text, "danger"),
+    )
+
+
+def admin_templates_page_content() -> rx.Component:
+    return shell(
+        rx.cond(
+            AnalysisState.is_admin,
+            rx.vstack(
+                rx.hstack(
+                    rx.vstack(
+                        badge("Admin", "success"),
+                        rx.heading("Quản lý video mẫu", font_size="2.1rem", line_height="1.12"),
+                        spacing="2",
+                        align="start",
+                    ),
+                    rx.spacer(),
+                    width="100%",
+                    align="center",
+                ),
+                rx.grid(
+                    admin_upload_template_card(),
+                    admin_template_list_card(),
+                    columns="repeat(auto-fit, minmax(340px, 1fr))",
+                    gap="22px",
+                    width="100%",
+                    align_items="start",
+                ),
+                spacing="6",
+                align="start",
+                width="100%",
+            ),
+            rx.box(
+                rx.vstack(
+                    rx.icon("shield-alert", size=34, color=COLORS["warning"]),
+                    rx.heading("Cần quyền admin", font_size="1.5rem"),
+                    rx.text(
+                        "Đăng nhập bằng tài khoản admin để thêm video mẫu.",
+                        color=COLORS["muted"],
+                    ),
+                    rx.link(primary_button("Đăng nhập", "log-in"), href="/login"),
+                    spacing="4",
+                    align="center",
+                ),
+                background=COLORS["surface"],
+                border=f"1px solid {COLORS['border']}",
+                border_radius="18px",
+                padding="32px",
+                width="100%",
+            ),
+        )
+    )
+
+
+def admin_upload_template_card() -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.text("Thêm video mẫu", font_weight="800", font_size="1.08rem"),
+            rx.input(
+                placeholder="Tên video mẫu",
+                value=AnalysisState.admin_template_title,
+                on_change=AnalysisState.set_admin_template_title,
+                height="44px",
+                width="100%",
+            ),
+            rx.text_area(
+                placeholder="Mô tả ngắn",
+                value=AnalysisState.admin_template_description,
+                on_change=AnalysisState.set_admin_template_description,
+                min_height="92px",
+                width="100%",
+            ),
+            rx.upload(
+                rx.vstack(
+                    rx.box(
+                        rx.icon("upload", size=28, color=COLORS["primary"]),
+                        width="58px",
+                        height="58px",
+                        border_radius="14px",
+                        background=COLORS["primary_soft"],
+                        display="flex",
+                        align_items="center",
+                        justify_content="center",
+                    ),
+                    rx.text("Chọn video mẫu", font_weight="800"),
+                    rx.text("MP4 hoặc MOV", color=COLORS["muted"], font_size="0.9rem"),
+                    spacing="3",
+                    align="center",
+                    justify="center",
+                    min_height="190px",
+                    width="100%",
+                ),
+                id=ADMIN_TEMPLATE_UPLOAD_ID,
+                accept={"video/mp4": [".mp4"], "video/quicktime": [".mov"]},
+                max_files=1,
+                multiple=False,
+                on_drop=AnalysisState.upload_admin_template(
+                    rx.upload_files(upload_id=ADMIN_TEMPLATE_UPLOAD_ID)
+                ),
+                border=f"2px dashed {COLORS['border']}",
+                border_radius="14px",
+                background=COLORS["surface_soft"],
+                width="100%",
+                cursor="pointer",
+                drag_active_style={
+                    "border_color": COLORS["primary"],
+                    "background": COLORS["primary_soft"],
+                },
+            ),
+            rx.cond(
+                AnalysisState.admin_template_error != "",
+                rx.box(
+                    AnalysisState.admin_template_error,
+                    background=COLORS["danger_soft"],
+                    color=COLORS["danger"],
+                    border_radius="12px",
+                    padding="12px 14px",
+                    width="100%",
+                ),
+                rx.fragment(),
+            ),
+            spacing="4",
+            align="start",
+        ),
+        background=COLORS["surface"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="18px",
+        padding="18px",
+        width="100%",
+        box_shadow="0 16px 36px rgba(15, 23, 42, 0.06)",
+    )
+
+
+def admin_template_list_card() -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.text("Video mẫu hiện có", font_weight="800", font_size="1.08rem"),
+            rx.vstack(
+                rx.foreach(AnalysisState.template_options, admin_template_item),
+                spacing="3",
+                width="100%",
+                align="start",
+            ),
+            spacing="4",
+            align="start",
+        ),
+        background=COLORS["surface"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="18px",
+        padding="18px",
+        width="100%",
+        box_shadow="0 16px 36px rgba(15, 23, 42, 0.06)",
+    )
+
+
+def admin_template_item(template: dict) -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.video(
+                src=template["public_url"],
+                controls=True,
+                width="100%",
+                height="220px",
+                border_radius="12px",
+            ),
+            rx.hstack(
+                rx.vstack(
+                    rx.text(template["title"], font_weight="800"),
+                    rx.text(template["description"], color=COLORS["muted"], font_size="0.86rem"),
+                    spacing="1",
+                    align="start",
+                ),
+                rx.spacer(),
+                rx.cond(
+                    AnalysisState.selected_template_id == template["id"],
+                    badge("Đang dùng", "success"),
+                    soft_action_button(
+                        "Dùng mẫu này",
+                        "check",
+                        on_click=AnalysisState.select_template(template["id"]),
+                    ),
+                ),
+                width="100%",
+                align="center",
+            ),
+            spacing="3",
+            align="start",
+        ),
+        background=COLORS["surface_soft"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="14px",
+        padding="12px",
+        width="100%",
     )

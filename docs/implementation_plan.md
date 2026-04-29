@@ -46,7 +46,7 @@ Reflex UI
    - `hip_pike`
 8. `analysis_service` tao card ket qua tung rep, main error, feedback rule-based, va summary.
 9. Khi `save_artifacts=True`, app luu frame hoc vien/mau va ve arrow vao frame hoc vien.
-10. Neu co `NVIDIA_API_KEY`, VLM duoc goi de sinh feedback chu cho rep loi.
+10. Neu rep co rule-based error va co `NVIDIA_API_KEY`, VLM duoc goi de sinh feedback chu cho rep loi.
 
 ## Quyet Dinh Thiet Ke
 

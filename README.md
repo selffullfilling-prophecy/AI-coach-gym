@@ -15,6 +15,7 @@ Ung dung Reflex phan tich bai tap hit dat tu video. He thong dung MediaPipe Pose
   - Nho mong qua cao.
 - Ve arrow vao vi tri loi dua tren landmark deterministic.
 - Hien thi feedback rule-based va optional feedback tu VLM.
+- Phan quyen SQLite: user phan tich video, admin them video mau.
 - Batch test tat ca video trong `data/tests` va xuat file JSON tong hop.
 
 ## Cai Dat
@@ -36,6 +37,19 @@ Mo frontend tai:
 ```text
 http://localhost:3000/
 ```
+
+## Tai Khoan Va Video Mau
+
+App dung SQLite tai `data/app.db` de luu user va video mau. Dat tai khoan admin
+trong `.env` truoc lan chay dau tien:
+
+```env
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=change-this-password
+```
+
+User co the upload video cua minh va chay phan tich. Chi admin thay trang
+`/admin/templates` va co quyen them video mau MP4/MOV.
 
 ## Cau Hinh VLM Tuy Chon
 
