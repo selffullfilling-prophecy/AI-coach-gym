@@ -65,6 +65,6 @@ app.add_page(
 app.add_page(
     admin_templates_page,
     route="/admin/templates",
-    title="Admin video mẫu | AI Coach",
+    title="Admin bài tập | AI Coach",
     on_load=AnalysisState.load_app_state,
 )

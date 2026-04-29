@@ -178,13 +178,14 @@ def badge(text, tone: str = "neutral") -> rx.Component:
 
 
 def primary_button(label: str, icon: str, **props) -> rx.Component:
+    height = props.pop("height", "52px")
     return rx.button(
         rx.icon(icon, size=18),
         label,
         background=COLORS["primary"],
         color="white",
         border_radius="12px",
-        height="52px",
+        height=height,
         padding="0 22px",
         font_weight="800",
         box_shadow="0 12px 24px rgba(22, 163, 74, 0.26)",
@@ -379,11 +380,20 @@ def exercises_page_content() -> rx.Component:
                 width="100%",
                 align="center",
             ),
-            exercise_list_card(
-                title="Hít đất",
-                href="/exercises/pushup",
+            rx.cond(
+                AnalysisState.is_admin,
+                exercise_quick_add_panel(),
+                rx.fragment(),
             ),
-            spacing="7",
+            rx.grid(
+                rx.foreach(AnalysisState.exercise_options, exercise_list_card),
+                columns="repeat(auto-fill, minmax(min(100%, 280px), 320px))",
+                gap="18px",
+                width="100%",
+                justify_content="start",
+                align_items="stretch",
+            ),
+            spacing="6",
             align="start",
             width="100%",
         )
@@ -427,32 +437,24 @@ def pushup_analysis_page_content() -> rx.Component:
     )
 
 
-def exercise_list_card(title: str, href: str) -> rx.Component:
+def exercise_list_card(exercise: dict) -> rx.Component:
     return rx.box(
-        rx.link(
-            rx.vstack(
-                exercise_thumbnail(),
-                rx.hstack(
-                    rx.text(title, font_weight="800", font_size="1.2rem"),
-                    badge("Đang hỗ trợ", "success"),
-                    spacing="2",
-                    align="center",
-                    wrap="wrap",
-                ),
-                primary_button("Phân tích", "arrow-right", width="100%"),
-                spacing="4",
-                width="100%",
-                align="start",
+        rx.cond(
+            exercise["is_available"],
+            rx.link(
+                exercise_card_body(exercise),
+                href=exercise["route"],
+                text_decoration="none",
+                color=COLORS["text"],
             ),
-            href=href,
-            text_decoration="none",
-            color=COLORS["text"],
+            exercise_card_body(exercise),
         ),
         background=COLORS["surface"],
         border=f"1px solid {COLORS['border']}",
-        border_radius="20px",
+        border_radius="18px",
         padding="16px",
-        width="min(100%, 360px)",
+        width="100%",
+        max_width="320px",
         box_shadow="0 16px 34px rgba(15, 23, 42, 0.06)",
         _hover={
             "transform": "translateY(-2px)",
@@ -462,22 +464,163 @@ def exercise_list_card(title: str, href: str) -> rx.Component:
     )
 
 
-def exercise_thumbnail() -> rx.Component:
+def exercise_card_body(exercise: dict) -> rx.Component:
+    return rx.vstack(
+        exercise_thumbnail(exercise["is_available"]),
+        rx.hstack(
+            rx.text(exercise["title"], font_weight="800", font_size="1.16rem"),
+            rx.cond(
+                exercise["is_available"],
+                badge("Đang hỗ trợ", "success"),
+                badge("Chưa có core", "warning"),
+            ),
+            spacing="2",
+            align="center",
+            wrap="wrap",
+        ),
+        rx.text(
+            exercise["description"],
+            color=COLORS["muted"],
+            font_size="0.9rem",
+            line_height="1.5",
+            min_height="44px",
+        ),
+        rx.cond(
+            exercise["is_available"],
+            primary_button("Phân tích", "arrow-right", width="100%"),
+            secondary_button("Đang chuẩn bị", "clock", width="100%", disabled=True),
+        ),
+        spacing="4",
+        width="100%",
+        align="start",
+    )
+
+
+def exercise_thumbnail(is_available) -> rx.Component:
     return rx.box(
-        rx.video(
-            src=TEMPLATE_VIDEO_PATH,
-            width="100%",
-            height="100%",
-            muted=True,
-            plays_inline=True,
-            controls=False,
-            border_radius="14px",
+        rx.cond(
+            is_available,
+            rx.video(
+                src=TEMPLATE_VIDEO_PATH,
+                width="100%",
+                height="100%",
+                muted=True,
+                plays_inline=True,
+                controls=False,
+                border_radius="14px",
+                object_fit="cover",
+                object_position="center",
+            ),
+            rx.box(
+                rx.icon("dumbbell", size=34, color=COLORS["muted"]),
+                width="100%",
+                height="100%",
+                display="flex",
+                align_items="center",
+                justify_content="center",
+                background=COLORS["surface_soft"],
+            ),
         ),
         width="100%",
-        aspect_ratio="1 / 1",
-        border_radius="16px",
+        aspect_ratio="16 / 10",
+        border_radius="14px",
         background=COLORS["surface_soft"],
         overflow="hidden",
+    )
+
+
+def exercise_quick_add_panel() -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.hstack(
+                rx.hstack(
+                    rx.box(
+                        rx.icon("plus", size=18, color=COLORS["primary_dark"]),
+                        width="36px",
+                        height="36px",
+                        border_radius="10px",
+                        display="flex",
+                        align_items="center",
+                        justify_content="center",
+                        background=COLORS["primary_soft"],
+                    ),
+                    rx.vstack(
+                        rx.text("Thêm bài tập", font_weight="800", font_size="1rem"),
+                        rx.text(
+                            "Tạo mục bài tập trước, core phân tích có thể nối sau.",
+                            color=COLORS["muted"],
+                            font_size="0.88rem",
+                        ),
+                        spacing="1",
+                        align="start",
+                    ),
+                    spacing="3",
+                    align="center",
+                ),
+                rx.spacer(),
+                badge("Admin", "success"),
+                width="100%",
+                align="center",
+            ),
+            rx.grid(
+                rx.input(
+                    placeholder="Tên bài tập",
+                    value=AnalysisState.admin_exercise_title,
+                    on_change=AnalysisState.set_admin_exercise_title,
+                    height="42px",
+                    width="100%",
+                ),
+                rx.input(
+                    placeholder="Mã bài tập, ví dụ: pull-up",
+                    value=AnalysisState.admin_exercise_slug,
+                    on_change=AnalysisState.set_admin_exercise_slug,
+                    height="42px",
+                    width="100%",
+                ),
+                columns="repeat(auto-fit, minmax(220px, 1fr))",
+                gap="12px",
+                width="100%",
+            ),
+            rx.text_area(
+                placeholder="Mô tả ngắn",
+                value=AnalysisState.admin_exercise_description,
+                on_change=AnalysisState.set_admin_exercise_description,
+                min_height="82px",
+                width="100%",
+            ),
+            rx.cond(
+                AnalysisState.admin_exercise_error != "",
+                rx.box(
+                    AnalysisState.admin_exercise_error,
+                    background=COLORS["danger_soft"],
+                    color=COLORS["danger"],
+                    border_radius="12px",
+                    padding="10px 12px",
+                    width="100%",
+                ),
+                rx.fragment(),
+            ),
+            rx.hstack(
+                rx.spacer(),
+                primary_button(
+                    "Thêm bài tập",
+                    "plus",
+                    height="44px",
+                    on_click=AnalysisState.create_admin_exercise,
+                ),
+                width="100%",
+                align="center",
+            ),
+            spacing="4",
+            align="start",
+            width="100%",
+        ),
+        background=COLORS["surface"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="18px",
+        padding="16px",
+        width="100%",
+        box_shadow="0 12px 28px rgba(15, 23, 42, 0.05)",
     )
 
 
@@ -996,13 +1139,37 @@ def admin_templates_page_content() -> rx.Component:
                 rx.hstack(
                     rx.vstack(
                         badge("Admin", "success"),
-                        rx.heading("Quản lý video mẫu", font_size="2.1rem", line_height="1.12"),
+                        rx.heading("Quản trị bài tập", font_size="2.1rem", line_height="1.12"),
                         spacing="2",
                         align="start",
                     ),
                     rx.spacer(),
                     width="100%",
                     align="center",
+                ),
+                rx.grid(
+                    admin_create_exercise_card(),
+                    admin_exercise_list_card(),
+                    columns="repeat(auto-fit, minmax(340px, 1fr))",
+                    gap="22px",
+                    width="100%",
+                    align_items="start",
+                ),
+                rx.hstack(
+                    rx.vstack(
+                        badge("Push-up core", "info"),
+                        rx.heading("Video mẫu hít đất", font_size="1.55rem", line_height="1.2"),
+                        rx.text(
+                            "Hiện pipeline phân tích mới hỗ trợ push-up, nên video mẫu vẫn gắn với bài tập này.",
+                            color=COLORS["muted"],
+                            line_height="1.5",
+                        ),
+                        spacing="2",
+                        align="start",
+                    ),
+                    width="100%",
+                    align="center",
+                    padding_top="8px",
                 ),
                 rx.grid(
                     admin_upload_template_card(),
@@ -1021,7 +1188,7 @@ def admin_templates_page_content() -> rx.Component:
                     rx.icon("shield-alert", size=34, color=COLORS["warning"]),
                     rx.heading("Cần quyền admin", font_size="1.5rem"),
                     rx.text(
-                        "Đăng nhập bằng tài khoản admin để thêm video mẫu.",
+                        "Đăng nhập bằng tài khoản admin để quản lý bài tập và video mẫu.",
                         color=COLORS["muted"],
                     ),
                     rx.link(primary_button("Đăng nhập", "log-in"), href="/login"),
@@ -1035,6 +1202,143 @@ def admin_templates_page_content() -> rx.Component:
                 width="100%",
             ),
         )
+    )
+
+
+def admin_create_exercise_card() -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.text("Thêm bài tập", font_weight="800", font_size="1.08rem"),
+            rx.input(
+                placeholder="Tên bài tập, ví dụ: Lên xà",
+                value=AnalysisState.admin_exercise_title,
+                on_change=AnalysisState.set_admin_exercise_title,
+                height="44px",
+                width="100%",
+            ),
+            rx.input(
+                placeholder="Mã bài tập, ví dụ: pull-up",
+                value=AnalysisState.admin_exercise_slug,
+                on_change=AnalysisState.set_admin_exercise_slug,
+                height="44px",
+                width="100%",
+            ),
+            rx.text_area(
+                placeholder="Mô tả ngắn",
+                value=AnalysisState.admin_exercise_description,
+                on_change=AnalysisState.set_admin_exercise_description,
+                min_height="92px",
+                width="100%",
+            ),
+            rx.cond(
+                AnalysisState.admin_exercise_error != "",
+                rx.box(
+                    AnalysisState.admin_exercise_error,
+                    background=COLORS["danger_soft"],
+                    color=COLORS["danger"],
+                    border_radius="12px",
+                    padding="12px 14px",
+                    width="100%",
+                ),
+                rx.fragment(),
+            ),
+            primary_button(
+                "Thêm bài tập",
+                "plus",
+                width="100%",
+                on_click=AnalysisState.create_admin_exercise,
+            ),
+            rx.box(
+                rx.text(
+                    "Bài tập mới sẽ xuất hiện trong catalog ở trạng thái chưa có core phân tích.",
+                    color=COLORS["muted"],
+                    font_size="0.88rem",
+                    line_height="1.5",
+                ),
+                background=COLORS["surface_soft"],
+                border=f"1px solid {COLORS['border']}",
+                border_radius="12px",
+                padding="12px",
+                width="100%",
+            ),
+            spacing="4",
+            align="start",
+        ),
+        background=COLORS["surface"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="18px",
+        padding="18px",
+        width="100%",
+        box_shadow="0 16px 36px rgba(15, 23, 42, 0.06)",
+    )
+
+
+def admin_exercise_list_card() -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.text("Bài tập hiện có", font_weight="800", font_size="1.08rem"),
+            rx.vstack(
+                rx.foreach(AnalysisState.exercise_options, admin_exercise_item),
+                spacing="3",
+                width="100%",
+                align="start",
+            ),
+            spacing="4",
+            align="start",
+        ),
+        background=COLORS["surface"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="18px",
+        padding="18px",
+        width="100%",
+        box_shadow="0 16px 36px rgba(15, 23, 42, 0.06)",
+    )
+
+
+def admin_exercise_item(exercise: dict) -> rx.Component:
+    return rx.box(
+        rx.hstack(
+            rx.box(
+                rx.icon("dumbbell", size=18, color=COLORS["primary"]),
+                width="38px",
+                height="38px",
+                border_radius="12px",
+                display="flex",
+                align_items="center",
+                justify_content="center",
+                background=COLORS["primary_soft"],
+            ),
+            rx.vstack(
+                rx.hstack(
+                    rx.text(exercise["title"], font_weight="800"),
+                    rx.cond(
+                        exercise["is_available"],
+                        badge("Đang hỗ trợ", "success"),
+                        badge("Chưa có core", "warning"),
+                    ),
+                    spacing="2",
+                    align="center",
+                    wrap="wrap",
+                ),
+                rx.text(exercise["slug"], color=COLORS["muted"], font_size="0.82rem"),
+                rx.text(
+                    exercise["description"],
+                    color=COLORS["muted"],
+                    font_size="0.86rem",
+                    line_height="1.5",
+                ),
+                spacing="1",
+                align="start",
+            ),
+            spacing="3",
+            align="start",
+            width="100%",
+        ),
+        background=COLORS["surface_soft"],
+        border=f"1px solid {COLORS['border']}",
+        border_radius="14px",
+        padding="12px",
+        width="100%",
     )
 
 

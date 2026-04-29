@@ -8,6 +8,7 @@ import uuid
 import reflex as rx
 
 from push_up.auth_store import authenticate, create_user, init_auth_db
+from push_up.exercise_registry import create_exercise, init_exercise_db, list_exercises
 from push_up.analysis_service import (
     analyze_pushup,
     prepare_template_cache,
@@ -37,6 +38,8 @@ class AnalysisState(rx.State):
     auth_password: str = ""
     auth_error: str = ""
 
+    exercise_options: list[dict] = []
+
     template_options: list[dict] = []
     selected_template_id: str = DEFAULT_TEMPLATE_ID
     selected_template_title: str = "Hít đất chuẩn"
@@ -46,6 +49,10 @@ class AnalysisState(rx.State):
     admin_template_description: str = ""
     admin_uploading_template: bool = False
     admin_template_error: str = ""
+    admin_exercise_title: str = ""
+    admin_exercise_slug: str = ""
+    admin_exercise_description: str = ""
+    admin_exercise_error: str = ""
 
     template_ready: bool = False
     template_loading: bool = False
@@ -101,10 +108,14 @@ class AnalysisState(rx.State):
 
     def load_app_state(self):
         init_auth_db()
+        init_exercise_db()
+        self._refresh_exercises()
         self._refresh_templates()
 
     def load_pushup_page(self):
         init_auth_db()
+        init_exercise_db()
+        self._refresh_exercises()
         self._refresh_templates()
         _cleanup_stale_temp_files()
         if template_cache_exists(self.selected_template_id):
@@ -184,6 +195,40 @@ class AnalysisState(rx.State):
     def set_admin_template_description(self, value: str):
         self.admin_template_description = value
         self.admin_template_error = ""
+
+    def set_admin_exercise_title(self, value: str):
+        self.admin_exercise_title = value
+        self.admin_exercise_error = ""
+
+    def set_admin_exercise_slug(self, value: str):
+        self.admin_exercise_slug = value
+        self.admin_exercise_error = ""
+
+    def set_admin_exercise_description(self, value: str):
+        self.admin_exercise_description = value
+        self.admin_exercise_error = ""
+
+    def create_admin_exercise(self):
+        if self.current_role != "admin":
+            return rx.toast("Chỉ admin mới được thêm bài tập.", level="error")
+
+        try:
+            create_exercise(
+                title=self.admin_exercise_title,
+                slug=self.admin_exercise_slug,
+                description=self.admin_exercise_description,
+                created_by=self.current_username or "admin",
+            )
+        except ValueError as exc:
+            self.admin_exercise_error = str(exc)
+            return rx.toast(self.admin_exercise_error, level="error")
+
+        self.admin_exercise_title = ""
+        self.admin_exercise_slug = ""
+        self.admin_exercise_description = ""
+        self.admin_exercise_error = ""
+        self._refresh_exercises()
+        return rx.toast("Đã thêm bài tập. Core phân tích sẽ được nối sau.", level="success")
 
     async def upload_admin_template(self, files: list[rx.UploadFile]):
         if self.current_role != "admin":
@@ -400,6 +445,9 @@ class AnalysisState(rx.State):
         for parent in parents:
             _delete_empty_dir(parent)
 
+    def _refresh_exercises(self):
+        self.exercise_options = list_exercises()
+
     def _refresh_templates(self):
         templates = list_templates(exercise="pushup", active_only=True)
         self.template_options = templates
@@ -456,6 +504,10 @@ class AnalysisState(rx.State):
         self.admin_template_description = ""
         self.admin_uploading_template = False
         self.admin_template_error = ""
+        self.admin_exercise_title = ""
+        self.admin_exercise_slug = ""
+        self.admin_exercise_description = ""
+        self.admin_exercise_error = ""
 
 
 def _delete_path(path: str) -> None:
