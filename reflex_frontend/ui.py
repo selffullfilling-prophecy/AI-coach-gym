@@ -84,7 +84,7 @@ def navbar() -> rx.Component:
             rx.cond(
                 AnalysisState.is_authenticated,
                 rx.hstack(
-                    badge(AnalysisState.current_role, "success"),
+                    user_identity(),
                     rx.button(
                         rx.icon("log-out", size=16),
                         "Đăng xuất",
@@ -119,6 +119,38 @@ def navbar() -> rx.Component:
         backdrop_filter="blur(14px)",
         border_bottom=f"1px solid {COLORS['border']}",
         padding="12px 20px",
+    )
+
+
+def user_identity() -> rx.Component:
+    return rx.hstack(
+        rx.box(
+            rx.icon("circle-user-round", size=17, color=COLORS["primary_dark"]),
+            width="34px",
+            height="34px",
+            border_radius="10px",
+            display="flex",
+            align_items="center",
+            justify_content="center",
+            background=COLORS["primary_soft"],
+        ),
+        rx.vstack(
+            rx.text(
+                AnalysisState.current_username,
+                font_weight="800",
+                font_size="0.92rem",
+                line_height="1.1",
+                max_width="150px",
+                overflow="hidden",
+                text_overflow="ellipsis",
+                white_space="nowrap",
+            ),
+            badge(AnalysisState.current_role, "success"),
+            spacing="1",
+            align="start",
+        ),
+        spacing="2",
+        align="center",
     )
 
 

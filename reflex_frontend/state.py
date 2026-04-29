@@ -147,7 +147,7 @@ class AnalysisState(rx.State):
         self.auth_password = ""
         self.auth_error = ""
         self._refresh_templates()
-        return rx.toast("Đã đăng nhập.", level="success")
+        return [rx.toast("Đã đăng nhập.", level="success"), rx.redirect("/")]
 
     def register_user(self):
         try:
@@ -161,7 +161,7 @@ class AnalysisState(rx.State):
         self.auth_password = ""
         self.auth_error = ""
         self._refresh_templates()
-        return rx.toast("Đã tạo tài khoản user.", level="success")
+        return [rx.toast("Đã tạo tài khoản user.", level="success"), rx.redirect("/")]
 
     def logout(self):
         self.current_username = ""
