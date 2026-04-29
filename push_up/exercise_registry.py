@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 import re
 import sqlite3
+from threading import Lock
 
 from push_up.auth_store import DB_PATH
 
@@ -17,8 +18,24 @@ DEFAULT_EXERCISE = {
     "created_by": "system",
 }
 
+_exercise_db_lock = Lock()
+_exercise_db_initialized = False
+
 
 def init_exercise_db() -> None:
+    global _exercise_db_initialized
+
+    if _exercise_db_initialized:
+        return
+
+    with _exercise_db_lock:
+        if _exercise_db_initialized:
+            return
+        _create_exercise_schema()
+        _exercise_db_initialized = True
+
+
+def _create_exercise_schema() -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with _connect() as conn:
         conn.execute(
@@ -64,7 +81,7 @@ def list_exercises() -> list[dict]:
             """,
             (DEFAULT_EXERCISE["slug"],),
         ).fetchall()
-    return [_row_to_exercise(row) for row in rows] or [dict(DEFAULT_EXERCISE)]
+    return [_row_to_exercise(row) for row in rows]
 
 
 def create_exercise(
