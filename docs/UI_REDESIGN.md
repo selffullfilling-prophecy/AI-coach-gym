@@ -502,3 +502,4 @@ Sau khi hoàn thành, giao diện cần đạt:
   score -> metrics -> lỗi cần sửa -> timeline -> rep cards.
 - UI không dùng thuật ngữ kỹ thuật quá nhiều với user.
 - Backend/state/core hiện tại không bị phá.
+
