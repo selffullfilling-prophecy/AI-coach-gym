@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 import re
 import time
@@ -29,6 +30,34 @@ ADMIN_TEMPLATE_UPLOAD_ID = "admin-template-upload"
 def _safe_name(filename: str) -> str:
     cleaned = re.sub(r"[^A-Za-z0-9._-]+", "-", filename).strip("-")
     return cleaned or "student-video.mp4"
+
+
+def _fake_analysis_progress(elapsed_seconds: float) -> tuple[int, str]:
+    """Return perceived progress capped at 92 until real analysis finishes."""
+    schedule = [
+        (0.0, 8, "Đang chuẩn bị phân tích..."),
+        (1.5, 15, "Đang kiểm tra video..."),
+        (3.0, 24, "Đang đọc khung hình từ video..."),
+        (5.5, 36, "Đang nhận diện tư thế người tập..."),
+        (8.5, 50, "Đang tách từng rep hít đất..."),
+        (12.0, 64, "Đang so sánh chuyển động với video mẫu..."),
+        (17.0, 78, "Đang phát hiện lỗi kỹ thuật..."),
+        (24.0, 86, "Đang tổng hợp nhận xét..."),
+        (34.0, 92, "Đang tạo kết quả hiển thị..."),
+    ]
+
+    if elapsed_seconds <= schedule[0][0]:
+        return schedule[0][1], schedule[0][2]
+
+    for index in range(1, len(schedule)):
+        prev_time, prev_value, _ = schedule[index - 1]
+        next_time, next_value, next_label = schedule[index]
+        if elapsed_seconds <= next_time:
+            ratio = (elapsed_seconds - prev_time) / max(next_time - prev_time, 0.001)
+            value = int(prev_value + (next_value - prev_value) * ratio)
+            return min(value, 92), next_label
+
+    return 92, "Đang hoàn thiện kết quả phân tích..."
 
 
 class AnalysisState(rx.State):
@@ -332,6 +361,9 @@ class AnalysisState(rx.State):
         self.student_video_preview_relpath = ""
         self.analysis_owner_username = ""
         self.analysis_artifact_relpaths = []
+        self.is_processing = False
+        self.progress_label = ""
+        self.progress_value = 0
         self.analysis_error = ""
         self.overall_score_pct = 0.0
         self.student_reps = 0
@@ -351,8 +383,8 @@ class AnalysisState(rx.State):
 
         self.analysis_error = ""
         self.is_processing = True
-        self.progress_value = 15
-        self.progress_label = "Đang kiểm tra video..."
+        self.progress_value = 8
+        self.progress_label = "Đang chuẩn bị phân tích..."
         return AnalysisState.run_analysis
 
     @rx.event(background=True)
@@ -361,22 +393,40 @@ class AnalysisState(rx.State):
             student_temp_path = self.student_video_temp_path
             selected_template_id = self.selected_template_id
             analysis_owner_username = self.current_username
-            self.progress_value = 35
-            self.progress_label = "Đang nhận diện tư thế..."
-
-        async with self:
-            self.progress_value = 65
-            self.progress_label = "Đang so sánh từng rep..."
+            self.progress_value = 8
+            self.progress_label = "Đang chuẩn bị phân tích..."
 
         upload_root = Path(rx.get_upload_dir())
-        result = await rx.run_in_thread(
-            lambda: analyze_pushup(
-                student_temp_path,
-                upload_root,
-                save_artifacts=True,
-                template_id=selected_template_id,
+        analysis_task = asyncio.create_task(
+            rx.run_in_thread(
+                lambda: analyze_pushup(
+                    student_temp_path,
+                    upload_root,
+                    save_artifacts=True,
+                    template_id=selected_template_id,
+                )
             )
         )
+        started_at = time.monotonic()
+
+        while not analysis_task.done():
+            elapsed = time.monotonic() - started_at
+            fake_value, fake_label = _fake_analysis_progress(elapsed)
+
+            async with self:
+                if (
+                    self.current_username != analysis_owner_username
+                    or self.student_video_temp_path != student_temp_path
+                    or not self.is_processing
+                ):
+                    break
+
+                self.progress_value = max(self.progress_value, fake_value)
+                self.progress_label = fake_label
+
+            await asyncio.sleep(0.7)
+
+        result = await analysis_task
 
         if result.get("error"):
             async with self:

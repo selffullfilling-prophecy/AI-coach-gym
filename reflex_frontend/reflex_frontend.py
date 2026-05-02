@@ -43,28 +43,28 @@ app = rx.App(
         "https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap"
     ],
 )
-app.add_page(home_page, route="/", title="AI Coach", on_load=AnalysisState.load_app_state)
+app.add_page(home_page, route="/", title="AI Coach Gym", on_load=AnalysisState.load_app_state)
 app.add_page(
     exercises_page,
     route="/exercises",
-    title="Bài tập | AI Coach",
+    title="Bài tập | AI Coach Gym",
     on_load=AnalysisState.load_app_state,
 )
 app.add_page(
     login_page,
     route="/login",
-    title="Đăng nhập | AI Coach",
+    title="Đăng nhập | AI Coach Gym",
     on_load=AnalysisState.load_app_state,
 )
 app.add_page(
     pushup_page,
     route="/exercises/pushup",
-    title="Hít đất | AI Coach",
+    title="Hít đất | AI Coach Gym",
     on_load=AnalysisState.load_pushup_page,
 )
 app.add_page(
     admin_templates_page,
     route="/admin/templates",
-    title="Admin bài tập | AI Coach",
+    title="Admin | AI Coach Gym",
     on_load=AnalysisState.load_app_state,
 )
