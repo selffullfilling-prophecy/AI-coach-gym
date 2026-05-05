@@ -447,7 +447,7 @@ def benefits_section() -> rx.Component:
     benefits = [
         ("scan-line", "Phát hiện lỗi kỹ thuật", "Nhận biết các lỗi phổ biến như võng lưng, mông quá cao, chưa hạ đủ sâu."),
         ("bar-chart-3", "Chấm điểm từng rep", "Xem điểm số và trạng thái của từng lần hít đất."),
-        ("sparkles", "Gợi ý sửa lỗi", "Nhận hướng dẫn ngắn gọn, dễ hiểu để cải thiện form."),
+        ("sparkles", "Chỉ rõ lỗi từng rep", "Mỗi rep đều có ảnh minh họa và mô tả ngắn để thấy rõ lỗi đang xảy ra."),
     ]
     return rx.vstack(
         section_header("Tập đúng hơn sau mỗi video"),
@@ -1261,42 +1261,20 @@ def results_panel() -> rx.Component:
 
 def result_score_hero() -> rx.Component:
     return card(
-        rx.grid(
-            rx.vstack(
-                badge("Kết quả phân tích", "success"),
-                rx.heading(f"{AnalysisState.overall_score_pct}/100", font_size=["2.6rem", "3.2rem"], color=COLORS["primary_dark"], line_height="1"),
-                rx.text(AnalysisState.summary, color=COLORS["muted"], line_height="1.7"),
-                rx.hstack(
-                    secondary_button("Phân tích video khác", "refresh-cw", on_click=AnalysisState.clear_student_video),
-                    spacing="3",
-                    wrap="wrap",
-                ),
-                spacing="4",
-                align="start",
+        rx.vstack(
+            badge("Kết quả phân tích", "success"),
+            rx.heading(f"{AnalysisState.overall_score_pct}/100", font_size=["2.6rem", "3.2rem"], color=COLORS["primary_dark"], line_height="1"),
+            rx.text(AnalysisState.summary, color=COLORS["muted"], line_height="1.7"),
+            rx.hstack(
+                secondary_button("Phân tích video khác", "refresh-cw", on_click=AnalysisState.clear_student_video),
+                spacing="3",
+                wrap="wrap",
             ),
-            rx.cond(AnalysisState.coach_feedback != "", coach_feedback_card(), rx.fragment()),
-            columns="repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
-            gap="22px",
+            spacing="4",
+            align="start",
             width="100%",
-            align_items="start",
         ),
         background="linear-gradient(135deg, #FFFFFF 0%, #ECFDF5 100%)",
-    )
-
-
-def coach_feedback_card() -> rx.Component:
-    return rx.box(
-        rx.vstack(
-            rx.hstack(icon_box("sparkles", "blue"), rx.text("Nhận xét của AI Coach", font_weight="900"), spacing="3", align="center"),
-            rx.text(AnalysisState.coach_feedback, color=COLORS["text"], line_height="1.7", white_space="pre-line"),
-            spacing="3",
-            align="start",
-        ),
-        background=COLORS["surface"],
-        border=f"1px solid {COLORS['blue_soft']}",
-        border_radius="16px",
-        padding="16px",
-        width="100%",
     )
 
 
@@ -1332,7 +1310,16 @@ def main_error_item(error: dict) -> rx.Component:
                 align="center",
             ),
             rx.text(f"{error['count']} lần xuất hiện", color=COLORS["muted"], font_size="0.9rem"),
-            rx.text(error["guidance"], color=COLORS["text"], font_size="0.92rem", line_height="1.55"),
+            rx.box(
+                rx.text("Lỗi đang gặp", color=COLORS["muted"], font_size="0.8rem", font_weight="800"),
+                rx.text(error.get("detail", error["label"]), color=COLORS["text"], font_size="0.92rem", line_height="1.55"),
+                width="100%",
+            ),
+            rx.box(
+                rx.text("Cách sửa", color=COLORS["muted"], font_size="0.8rem", font_weight="800"),
+                rx.text(error["guidance"], color=COLORS["text"], font_size="0.92rem", line_height="1.55"),
+                width="100%",
+            ),
             spacing="2",
             align="start",
         ),
@@ -1420,17 +1407,7 @@ def rep_result_item(rep: dict) -> rx.Component:
                 ),
                 empty_state("Chưa có ảnh minh họa", "Rep này không có frame so sánh được lưu.", "image"),
             ),
-            feedback_note("Gợi ý sửa lỗi", rep["rule_feedback"], "success"),
-            rx.cond(
-                rep["llm_feedback"] != "",
-                feedback_note("Nhận xét bổ sung từ AI", rep["llm_feedback"], "info"),
-                rx.fragment(),
-            ),
-            rx.cond(
-                rep["llm_feedback_error"] != "",
-                rx.text("AI bổ sung chưa khả dụng", color=COLORS["muted"], font_size="0.82rem"),
-                rx.fragment(),
-            ),
+            rep_observation_card(rep),
             technical_details(rep),
             spacing="4",
             align="start",
@@ -1440,24 +1417,22 @@ def rep_result_item(rep: dict) -> rx.Component:
     )
 
 
-def feedback_note(title: str, content, tone: str) -> rx.Component:
-    bg = COLORS["blue_soft"] if tone == "info" else COLORS["primary_soft"]
-    border = COLORS["blue_soft"] if tone == "info" else COLORS["primary_soft"]
+def rep_observation_card(rep: dict) -> rx.Component:
     return rx.box(
         rx.vstack(
-            rx.hstack(
-                rx.text(title, font_weight="900", font_size="0.94rem"),
-                badge("AI" if tone == "info" else "Coach", "info" if tone == "info" else "success"),
-                spacing="2",
-                align="center",
-                wrap="wrap",
+            rx.text("Coach nhận xét", font_weight="900", font_size="0.94rem"),
+            rx.text(
+                rep["rule_feedback"],
+                color=COLORS["text"],
+                font_size="0.94rem",
+                line_height="1.7",
+                white_space="pre-line",
             ),
-            rx.text(content, color=COLORS["text"], font_size="0.94rem", line_height="1.6", white_space="pre-line"),
             spacing="2",
             align="start",
         ),
-        background=bg,
-        border=f"1px solid {border}",
+        background=COLORS["surface_soft"],
+        border=f"1px solid {COLORS['border']}",
         border_radius="13px",
         padding="13px",
         width="100%",

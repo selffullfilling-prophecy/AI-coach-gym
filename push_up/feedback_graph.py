@@ -516,7 +516,7 @@ def _is_usable_arrow_point(x: float, y: float) -> bool:
 def _safe_arrow_label(label: str) -> str:
     ascii_label = unicodedata.normalize("NFKD", label).encode("ascii", "ignore").decode("ascii")
     cleaned = re.sub(r"[^A-Za-z0-9 _-]+", "", ascii_label).strip()
-    return (cleaned or "Can sua")[:18]
+    return (cleaned or "Loi ky thuat")[:18]
 
 
 def _fallback_feedback(analysis: dict[str, Any]) -> str:

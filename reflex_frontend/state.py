@@ -403,6 +403,7 @@ class AnalysisState(rx.State):
                     student_temp_path,
                     upload_root,
                     save_artifacts=True,
+                    enable_vlm_feedback=False,
                     template_id=selected_template_id,
                 )
             )

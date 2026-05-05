@@ -2,6 +2,11 @@ import numpy as np
 from push_up.similarity import segment_reps, smooth_series, get_golden_template, align_and_score, check_is_valid_exercise, compute_pose_similarity
 from push_up.rules import PushUpRuleEngine
 
+RULE_SCORE_WEIGHT = 0.85
+MOTION_SCORE_WEIGHT = 0.10
+POSE_SCORE_WEIGHT = 0.05
+
+
 def _normalize_sig(sigs):
     """
     Chuẩn hóa sig (elbow_angle, depth*100) về khoảng [0,1] theo min-max
@@ -13,6 +18,36 @@ def _normalize_sig(sigs):
     ranges = maxs - mins
     ranges[ranges == 0] = 1  # tránh chia 0
     return ((arr - mins) / ranges).tolist()
+
+
+def _severity_counts(errors):
+    counts = {"high": 0, "medium": 0, "low": 0}
+    for error in errors:
+        severity = str(error.get("severity") or "low")
+        if severity in counts:
+            counts[severity] += 1
+    return counts
+
+
+def _score_cap_for_errors(errors):
+    counts = _severity_counts(errors)
+    high = counts["high"]
+    medium = counts["medium"]
+    low = counts["low"]
+
+    if high >= 2:
+        return 0.45
+    if high == 1 and medium >= 1:
+        return 0.55
+    if high == 1:
+        return 0.65
+    if medium >= 2:
+        return 0.65
+    if medium == 1:
+        return 0.75
+    if low >= 1:
+        return 0.85
+    return 1.0
 
 
 class PushUpEvaluator:
@@ -72,7 +107,7 @@ class PushUpEvaluator:
             # Chuẩn hóa sig trước khi DTW để loại bỏ ảnh hưởng scale camera
             st_rep_sigs_norm = _normalize_sig(st_rep_sigs)
             
-            dtw_score, path = align_and_score(
+            pose_score, path, similarity_debug = align_and_score(
                 st_rep_sigs_norm, ex_template_sigs_norm, st_rep_embs, ex_template_embs)
                 
             w_score, w_pair = 1.0, (0, 0)
@@ -85,25 +120,57 @@ class PushUpEvaluator:
             st_rep_frames = [dict(d) for d in st_data[s_start:s_end]]
             errors = rule_engine.evaluate_rep(st_rep_frames)
             rule_score = rule_engine.calculate_score(errors)
+            motion_score = float(similarity_debug.get("motion_score", 0.0))
             
-            # Rule Engine đã được calibrate với mentor context → tin cậy hơn DTW
-            # DTW bị ảnh hưởng bởi tỷ lệ cơ thể/góc camera khác nhau
-            final_score = 0.6 * rule_score + 0.4 * dtw_score
+            # Rule Engine + kinematics là trục chính. Motion score từ elbow/depth đã chuẩn hóa
+            # ổn định hơn, còn pose similarity chỉ giữ vai trò tín hiệu phụ.
+            final_score = (
+                RULE_SCORE_WEIGHT * rule_score
+                + MOTION_SCORE_WEIGHT * motion_score
+                + POSE_SCORE_WEIGHT * pose_score
+            )
+            score_cap = _score_cap_for_errors(errors)
+            final_score = min(final_score, score_cap)
+
+            elbow_values = [f["elbow_angle"] for f in st_rep_frames]
+            hip_values = [f["hip_angle"] for f in st_rep_frames]
+            body_values = [f["body_line_angle"] for f in st_rep_frames]
+            depth_values = [f["depth_sig"] for f in st_rep_frames]
+            head_drop_values = [f.get("head_drop_norm", 0) for f in st_rep_frames]
             
             rep_results.append({
                 "rep_num": i+1, 
                 "score": final_score, 
-                "dtw_score": dtw_score,
+                "dtw_score": pose_score,
+                "pose_score": pose_score,
+                "motion_score": motion_score,
                 "rule_score": rule_score,
                 "errors": errors,
                 "w_pair": w_pair,
                 "range": (s_start, s_end),
+                "template_range": (ex_start, ex_end),
                 "kinematics": {
-                    "min_hip": min(f["hip_angle"] for f in st_rep_frames),
-                    "mean_hip": np.mean([f["hip_angle"] for f in st_rep_frames]),
-                    "min_elbow": min(f["elbow_angle"] for f in st_rep_frames),
-                    "mean_body": np.mean([f["body_line_angle"] for f in st_rep_frames])
-                }
+                    "frame_count": int(s_end - s_start),
+                    "min_hip": float(min(hip_values)),
+                    "mean_hip": float(np.mean(hip_values)),
+                    "hip_std": float(np.std(hip_values)),
+                    "min_elbow": float(min(elbow_values)),
+                    "max_elbow": float(max(elbow_values)),
+                    "elbow_rom": float(max(elbow_values) - min(elbow_values)),
+                    "mean_body": float(np.mean(body_values)),
+                    "min_body": float(min(body_values)),
+                    "body_std": float(np.std(body_values)),
+                    "mean_depth_sig": float(np.mean(depth_values)),
+                    "depth_range": float(max(depth_values) - min(depth_values)),
+                    "max_head_drop_norm": float(max(head_drop_values)),
+                },
+                "similarity": similarity_debug,
+                "score_breakdown": {
+                    "rule_weight": RULE_SCORE_WEIGHT,
+                    "motion_weight": MOTION_SCORE_WEIGHT,
+                    "pose_weight": POSE_SCORE_WEIGHT,
+                    "score_cap": score_cap,
+                },
             })
 
         overall_score = 0.0
@@ -119,5 +186,14 @@ class PushUpEvaluator:
             "ex_reps_count": len(ex_reps),
             "rep_results": rep_results,
             "overall_score": overall_score,
-            "mentor_context": mentor_context
+            "mentor_context": mentor_context,
+            "scoring_profile": {
+                "rule_weight": RULE_SCORE_WEIGHT,
+                "motion_weight": MOTION_SCORE_WEIGHT,
+                "pose_weight": POSE_SCORE_WEIGHT,
+                "formula": (
+                    "final_score = rule_weight * rule_score + motion_weight * motion_score "
+                    "+ pose_weight * pose_score"
+                ),
+            },
         }

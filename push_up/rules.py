@@ -33,11 +33,16 @@ class HipSagRule(Rule):
 
     def check(self, frame, context=None):
         mentor_avg = context.get("mentor_hip_angle", 165.0) if context else 165.0
+        threshold = mentor_avg - 22
         # Widen from 15 to 22 degrees below mentor to prevent false positives for different camera angles
-        if frame["hip_angle"] < mentor_avg - 22:
+        if frame["hip_angle"] < threshold:
             return {
                 "type": self.name, "message": self.description,
-                "frame_idx": frame["frame_idx"], "severity": self.severity
+                "frame_idx": frame["frame_idx"],
+                "severity": self.severity,
+                "observed": float(frame["hip_angle"]),
+                "threshold": float(threshold),
+                "margin": float(threshold - frame["hip_angle"]),
             }
         return None
 
@@ -59,14 +64,20 @@ class PikeRule(Rule):
         
         student_depth_sigs = [f["depth_sig"] for f in frames]
         student_mean = np.mean(student_depth_sigs)
+        threshold = mentor_depth_sig + 0.03
         
         # Nếu depth_sig trung bình của học viên dương hơn mentor > 0.03 → mông cao
         # Template: ~-0.015, Mông cao: ~+0.04, Sai biệt: ~0.055
-        if student_mean > mentor_depth_sig + 0.03:
+        if student_mean > threshold:
             worst = max(frames, key=lambda f: f["depth_sig"])
             return {
                 "type": self.name, "message": self.description,
-                "severity": self.severity, "frames": [worst["frame_idx"]]
+                "severity": self.severity,
+                "frames": [worst["frame_idx"]],
+                "coverage": 1.0,
+                "observed": float(student_mean),
+                "threshold": float(threshold),
+                "margin": float(student_mean - threshold),
             }
         return None
 
@@ -80,11 +91,16 @@ class BodyAlignmentRule(Rule):
 
     def check(self, frame, context=None):
         mentor_avg = context.get("mentor_body_line_angle", 172.0) if context else 172.0
+        threshold = mentor_avg - 20
         # Chỉ bắt khi body_line thấp hơn mentor > 20° VÀ depth_sig âm (không phải pike)
-        if frame["body_line_angle"] < mentor_avg - 20 and frame["depth_sig"] < 0:
+        if frame["body_line_angle"] < threshold and frame["depth_sig"] < 0:
             return {
                 "type": self.name, "message": self.description,
-                "frame_idx": frame["frame_idx"], "severity": self.severity
+                "frame_idx": frame["frame_idx"],
+                "severity": self.severity,
+                "observed": float(frame["body_line_angle"]),
+                "threshold": float(threshold),
+                "margin": float(threshold - frame["body_line_angle"]),
             }
         return None
 
@@ -101,12 +117,18 @@ class DepthRule(Rule):
     def check_rep(self, frames, context=None):
         mentor_min_elbow = context.get("mentor_min_elbow", 75.0) if context else 75.0
         student_min_elbow = min(f["elbow_angle"] for f in frames)
+        threshold = mentor_min_elbow + 45
         # Cho phép lệch 45° so với mentor (tính đến ROM khác nhau và camera)
-        if student_min_elbow > mentor_min_elbow + 45:
+        if student_min_elbow > threshold:
             worst = min(frames, key=lambda f: f["elbow_angle"])
             return {
                 "type": self.name, "message": self.description,
-                "severity": self.severity, "frames": [worst["frame_idx"]]
+                "severity": self.severity,
+                "frames": [worst["frame_idx"]],
+                "coverage": 1.0,
+                "observed": float(student_min_elbow),
+                "threshold": float(threshold),
+                "margin": float(student_min_elbow - threshold),
             }
         return None
 
@@ -123,15 +145,21 @@ class HeadMisalignedRule(Rule):
         
         student_drops = [f.get("head_drop_norm", 0) for f in frames]
         max_drop = max(student_drops)
+        threshold = mentor_max_drop + 0.02
 
         # Nếu đầu gập/rơi xuống quá sâu so với biên độ của mentor (thêm 0.02 để tránh false positive)
         # Các rep tập đúng của học viên thường có max_drop < 0.05
         # Các rep cúi đầu sẽ có max_drop từ 0.08 đến 0.13
-        if max_drop > mentor_max_drop + 0.02:
+        if max_drop > threshold:
             worst = max(frames, key=lambda f: f.get("head_drop_norm", 0))
             return {
                 "type": self.name, "message": self.description,
-                "severity": self.severity, "frames": [worst["frame_idx"]]
+                "severity": self.severity,
+                "frames": [worst["frame_idx"]],
+                "coverage": 1.0,
+                "observed": float(max_drop),
+                "threshold": float(threshold),
+                "margin": float(max_drop - threshold),
             }
         return None
 
@@ -178,19 +206,35 @@ class PushUpRuleEngine:
         for e in errors:
             if e["type"] not in grouped:
                 grouped[e["type"]] = {
-                    "message": e["message"], "severity": e["severity"], "frames": []
+                    "message": e["message"],
+                    "severity": e["severity"],
+                    "frames": [],
+                    "worst_margin": 0.0,
+                    "worst_observed": None,
+                    "threshold": e.get("threshold"),
                 }
             grouped[e["type"]]["frames"].append(e["frame_idx"])
+            margin = float(e.get("margin") or 0.0)
+            if margin >= grouped[e["type"]]["worst_margin"]:
+                grouped[e["type"]]["worst_margin"] = margin
+                grouped[e["type"]]["worst_observed"] = e.get("observed")
+                grouped[e["type"]]["threshold"] = e.get("threshold")
 
         results = []
         for err_type, data in grouped.items():
             threshold_ratio = 0.2
-            if len(data["frames"]) / total_frames > threshold_ratio:
+            coverage = len(data["frames"]) / total_frames if total_frames else 0.0
+            if coverage > threshold_ratio:
                 step = max(1, len(data["frames"]) // 3)
                 sample_frames = data["frames"][::step][:3]
                 results.append({
                     "type": err_type, "message": data["message"],
-                    "severity": data["severity"], "frames": sample_frames
+                    "severity": data["severity"],
+                    "frames": sample_frames,
+                    "coverage": float(coverage),
+                    "observed": data["worst_observed"],
+                    "threshold": data["threshold"],
+                    "margin": float(data["worst_margin"]),
                 })
         return results
 
@@ -198,9 +242,9 @@ class PushUpRuleEngine:
         score = 1.0
         for err in aggregated_errors:
             if err["severity"] == "high":
-                score -= 0.20
+                score -= 0.35
             elif err["severity"] == "medium":
-                score -= 0.10
+                score -= 0.20
             elif err["severity"] == "low":
-                score -= 0.05
+                score -= 0.10
         return max(0.0, score)

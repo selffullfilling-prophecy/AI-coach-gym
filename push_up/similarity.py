@@ -3,6 +3,8 @@ from fastdtw import fastdtw
 from scipy.spatial.distance import euclidean
 from scipy.signal import find_peaks, savgol_filter
 
+MOTION_DISTANCE_SCALE = 0.45
+
 
 def smooth_series(data):
     if len(data) < 11:
@@ -63,18 +65,35 @@ def compute_pose_similarity(v1, v2):
     return float(max(0, 1 - (np.linalg.norm(diff) / 18.0)))
 
 
+def signal_distance_to_score(mean_signal_distance, scale=MOTION_DISTANCE_SCALE):
+    return float(max(0.0, 1.0 - (mean_signal_distance / scale)))
+
+
 def align_and_score(st_rep_sigs, ex_template_sigs, st_rep_embeddings, ex_template_embeddings):
     """So sánh 1 rep học viên với 1 rep chuẩn của chuyên gia."""
     # 1. Khớp pha nội bộ trong 1 Rep
     _, path = fastdtw(st_rep_sigs, ex_template_sigs, dist=euclidean)
 
     # 2. Chấm điểm trên các cặp đã khớp
-    scores = []
+    pose_scores = []
+    signal_distances = []
     for st_idx, ex_idx in path:
+        signal_distances.append(float(euclidean(st_rep_sigs[st_idx], ex_template_sigs[ex_idx])))
         sim = compute_pose_similarity(
             st_rep_embeddings[st_idx], ex_template_embeddings[ex_idx])
-        scores.append(sim)
-    return np.mean(scores), path
+        pose_scores.append(sim)
+
+    mean_signal_distance = float(np.mean(signal_distances)) if signal_distances else 0.0
+    diagnostics = {
+        "path_length": int(len(path)),
+        "mean_signal_distance": mean_signal_distance,
+        "max_signal_distance": float(np.max(signal_distances)) if signal_distances else 0.0,
+        "mean_pose_similarity": float(np.mean(pose_scores)) if pose_scores else 0.0,
+        "min_pose_similarity": float(np.min(pose_scores)) if pose_scores else 0.0,
+        "motion_score": signal_distance_to_score(mean_signal_distance),
+        "motion_distance_scale": float(MOTION_DISTANCE_SCALE),
+    }
+    return np.mean(pose_scores), path, diagnostics
 
 
 def check_is_valid_exercise(st_data, ex_template_embs):

@@ -26,10 +26,29 @@ DEFAULT_OUTPUT_DIR = ROOT / "analysis_artifacts" / "video_test_runs"
 EXPECTED_REJECTION_LABELS = {"vo_teakwondo"}
 
 
-def parse_args() -> argparse.Namespace:
+def configure_console_output() -> None:
+    for stream_name in ("stdout", "stderr"):
+        stream = getattr(sys, stream_name, None)
+        if stream is None:
+            continue
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except ValueError:
+                pass
+
+
+def parse_args(
+    *,
+    default_enable_vlm: bool = False,
+    include_vlm_flag: bool = True,
+    output_stem: str = "pushup_eval",
+    description: str = "Run push-up analysis against every video in data/tests and write one JSON result file.",
+) -> argparse.Namespace:
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     parser = argparse.ArgumentParser(
-        description="Run push-up analysis against every video in data/tests and write one JSON result file."
+        description=description
     )
     parser.add_argument(
         "--tests-dir",
@@ -40,13 +59,16 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output",
         type=Path,
-        default=DEFAULT_OUTPUT_DIR / f"pushup_eval_{timestamp}.json",
-        help="Single JSON file to write. Default: analysis_artifacts/video_test_runs/pushup_eval_<timestamp>.json",
+        default=DEFAULT_OUTPUT_DIR / f"{output_stem}_{timestamp}.json",
+        help=(
+            "Single JSON file to write. Default: "
+            f"analysis_artifacts/video_test_runs/{output_stem}_<timestamp>.json"
+        ),
     )
     parser.add_argument(
         "--artifact-root",
         type=Path,
-        default=DEFAULT_OUTPUT_DIR / f"artifacts_{timestamp}",
+        default=DEFAULT_OUTPUT_DIR / f"{output_stem}_artifacts_{timestamp}",
         help="Root directory for annotated images when --save-artifacts is used.",
     )
     parser.add_argument(
@@ -54,11 +76,18 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Save per-rep annotated student/expert frames. Also enables deterministic rule-based arrows.",
     )
-    parser.add_argument(
-        "--enable-vlm",
-        action="store_true",
-        help="Allow NVIDIA VLM calls for per-rep text feedback. By default VLM is disabled for repeatable tests.",
-    )
+    if include_vlm_flag:
+        parser.add_argument(
+            "--enable-vlm",
+            action="store_true",
+            default=default_enable_vlm,
+            help=(
+                "Allow NVIDIA VLM calls for per-rep text feedback. "
+                "By default VLM is disabled for repeatable tests."
+            ),
+        )
+    else:
+        parser.set_defaults(enable_vlm=default_enable_vlm)
     parser.add_argument(
         "--include-template",
         action="store_true",
@@ -67,8 +96,20 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main() -> int:
-    args = parse_args()
+def main(
+    *,
+    default_enable_vlm: bool = False,
+    include_vlm_flag: bool = True,
+    output_stem: str = "pushup_eval",
+    description: str = "Run push-up analysis against every video in data/tests and write one JSON result file.",
+) -> int:
+    configure_console_output()
+    args = parse_args(
+        default_enable_vlm=default_enable_vlm,
+        include_vlm_flag=include_vlm_flag,
+        output_stem=output_stem,
+        description=description,
+    )
     tests_dir = (ROOT / args.tests_dir).resolve() if not args.tests_dir.is_absolute() else args.tests_dir
     output_path = (ROOT / args.output).resolve() if not args.output.is_absolute() else args.output
     artifact_root = (
@@ -208,10 +249,14 @@ def compact_result(
         "overall_score_pct": result.get("overall_score_pct"),
         "student_reps": result.get("student_reps"),
         "expert_reps": result.get("expert_reps"),
+        "student_pose_frame_count": result.get("student_pose_frame_count"),
+        "template_pose_frame_count": result.get("template_pose_frame_count"),
         "good_reps": result.get("good_reps"),
         "serious_reps": result.get("serious_reps"),
         "summary": result.get("summary", ""),
         "main_errors": result.get("main_errors", []),
+        "mentor_reference": result.get("mentor_reference", {}),
+        "scoring_profile": result.get("scoring_profile", {}),
         "student_video_path": result.get("student_video_path", ""),
         "rep_results": [compact_rep(rep) for rep in result.get("rep_results", [])],
     }
@@ -223,9 +268,12 @@ def compact_rep(rep: dict[str, Any]) -> dict[str, Any]:
         "score_pct": rep.get("score_pct"),
         "rule_score_pct": rep.get("rule_score_pct"),
         "dtw_score_pct": rep.get("dtw_score_pct"),
+        "pose_score_pct": rep.get("pose_score_pct"),
+        "motion_score_pct": rep.get("motion_score_pct"),
         "status": rep.get("status"),
         "primary_error": rep.get("primary_error"),
         "error_labels": rep.get("error_labels", []),
+        "errors": rep.get("errors", []),
         "rule_feedback": rep.get("rule_feedback") or rep.get("feedback", ""),
         "llm_feedback": rep.get("llm_feedback", ""),
         "llm_feedback_source": rep.get("llm_feedback_source", ""),
@@ -234,6 +282,7 @@ def compact_rep(rep: dict[str, Any]) -> dict[str, Any]:
         "llm_arrow": rep.get("llm_arrow"),
         "student_frame_path": rep.get("student_frame_path", ""),
         "expert_frame_path": rep.get("expert_frame_path", ""),
+        "rep_debug": rep.get("rep_debug", {}),
     }
 
 
