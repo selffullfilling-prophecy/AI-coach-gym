@@ -8,22 +8,30 @@ import uuid
 
 import reflex as rx
 
-from push_up.auth_store import authenticate, create_user, init_auth_db
-from push_up.exercise_registry import create_exercise, init_exercise_db, list_exercises
 from push_up.analysis_service import (
     analyze_pushup,
     prepare_template_cache,
     template_cache_exists,
 )
+from push_up.auth_store import authenticate, create_user, init_auth_db
+from push_up.exercise_registry import create_exercise, init_exercise_db, list_exercises
 from push_up.template_registry import (
     DEFAULT_TEMPLATE_ID,
     create_template,
     list_templates,
     template_public_url,
 )
+from taekwondo.analysis_service import (
+    DEFAULT_TARGET_PCT,
+    analyze_taekwondo,
+    prepare_taekwondo_template_cache,
+    render_taekwondo_moments,
+    taekwondo_template_cache_exists,
+)
 
 
 UPLOAD_ID = "student-upload"
+TK_UPLOAD_ID = "taekwondo-student-upload"
 ADMIN_TEMPLATE_UPLOAD_ID = "admin-template-upload"
 
 
@@ -33,7 +41,6 @@ def _safe_name(filename: str) -> str:
 
 
 def _fake_analysis_progress(elapsed_seconds: float) -> tuple[int, str]:
-    """Return perceived progress capped at 92 until real analysis finishes."""
     schedule = [
         (0.0, 8, "Đang chuẩn bị phân tích..."),
         (1.5, 15, "Đang kiểm tra video..."),
@@ -58,6 +65,32 @@ def _fake_analysis_progress(elapsed_seconds: float) -> tuple[int, str]:
             return min(value, 92), next_label
 
     return 92, "Đang hoàn thiện kết quả phân tích..."
+
+
+def _fake_taekwondo_progress(elapsed_seconds: float) -> tuple[int, str]:
+    schedule = [
+        (0.0, 8, "Đang chuẩn bị phân tích Taekwondo..."),
+        (1.5, 16, "Đang kiểm tra video học viên..."),
+        (4.0, 28, "Đang đọc toàn bộ khung hình..."),
+        (8.0, 44, "Đang nhận diện khớp và tư thế..."),
+        (14.0, 60, "Đang so sánh chuỗi động tác với video mẫu..."),
+        (22.0, 74, "Đang chọn các khoảnh khắc lệch nhiều..."),
+        (30.0, 86, "Đang tổng hợp nhận xét của coach..."),
+        (38.0, 92, "Đang dựng kết quả hiển thị..."),
+    ]
+
+    if elapsed_seconds <= schedule[0][0]:
+        return schedule[0][1], schedule[0][2]
+
+    for index in range(1, len(schedule)):
+        prev_time, prev_value, _ = schedule[index - 1]
+        next_time, next_value, next_label = schedule[index]
+        if elapsed_seconds <= next_time:
+            ratio = (elapsed_seconds - prev_time) / max(next_time - prev_time, 0.001)
+            value = int(prev_value + (next_value - prev_value) * ratio)
+            return min(value, 92), next_label
+
+    return 92, "Đang hoàn thiện kết quả Taekwondo..."
 
 
 class AnalysisState(rx.State):
@@ -110,6 +143,28 @@ class AnalysisState(rx.State):
     main_errors: list[dict] = []
     rep_results: list[dict] = []
 
+    tk_template_ready: bool = False
+    tk_template_loading: bool = False
+    tk_template_status: str = "Đang chuẩn bị"
+    tk_student_video_name: str = ""
+    tk_student_video_temp_path: str = ""
+    tk_student_video_preview_relpath: str = ""
+    tk_snapshot_relpath: str = ""
+    tk_artifact_relpaths: list[str] = []
+    tk_analysis_owner_username: str = ""
+    tk_is_uploading: bool = False
+    tk_is_processing: bool = False
+    tk_progress_label: str = ""
+    tk_progress_value: int = 0
+    tk_analysis_error: str = ""
+    tk_overall_similarity_pct: float = 0.0
+    tk_avg_js_distance: float = 0.0
+    tk_summary: str = ""
+    tk_coach_feedback: str = ""
+    tk_target_pct: int = DEFAULT_TARGET_PCT
+    tk_moment_results: list[dict] = []
+    tk_is_loading_moments: bool = False
+
     @rx.var
     def has_student_video(self) -> bool:
         return bool(self.student_video_name)
@@ -135,6 +190,27 @@ class AnalysisState(rx.State):
             or not self.student_video_temp_path
         )
 
+    @rx.var
+    def tk_has_student_video(self) -> bool:
+        return bool(self.tk_student_video_name)
+
+    @rx.var
+    def tk_has_results(self) -> bool:
+        return bool(self.tk_snapshot_relpath and self.tk_moment_results)
+
+    @rx.var
+    def tk_analysis_disabled(self) -> bool:
+        return (
+            self.tk_is_processing
+            or self.tk_is_uploading
+            or not self.current_username
+            or not self.tk_student_video_temp_path
+        )
+
+    @rx.var
+    def tk_moments_disabled(self) -> bool:
+        return self.tk_is_processing or self.tk_is_loading_moments or not self.tk_snapshot_relpath
+
     def load_app_state(self):
         init_auth_db()
         init_exercise_db()
@@ -159,6 +235,24 @@ class AnalysisState(rx.State):
             return AnalysisState.prepare_template_background
         return None
 
+    def load_taekwondo_page(self):
+        init_auth_db()
+        init_exercise_db()
+        self._refresh_exercises()
+        self._refresh_templates()
+        _cleanup_stale_temp_files()
+        if taekwondo_template_cache_exists():
+            self.tk_template_ready = True
+            self.tk_template_loading = False
+            self.tk_template_status = "Sẵn sàng"
+            return None
+
+        if not self.tk_template_loading:
+            self.tk_template_loading = True
+            self.tk_template_status = "Đang chuẩn bị"
+            return AnalysisState.prepare_taekwondo_template_background
+        return None
+
     @rx.event(background=True)
     async def prepare_template_background(self):
         async with self:
@@ -168,6 +262,14 @@ class AnalysisState(rx.State):
             self.template_ready = True
             self.template_loading = False
             self.template_status = "Sẵn sàng"
+
+    @rx.event(background=True)
+    async def prepare_taekwondo_template_background(self):
+        await rx.run_in_thread(prepare_taekwondo_template_cache)
+        async with self:
+            self.tk_template_ready = True
+            self.tk_template_loading = False
+            self.tk_template_status = "Sẵn sàng"
 
     def set_auth_username(self, value: str):
         self.auth_username = value
@@ -339,41 +441,14 @@ class AnalysisState(rx.State):
         self.student_video_temp_path = str(temp_path)
         self.student_video_preview_relpath = relpath.as_posix()
         self.analysis_owner_username = self.current_username
-        self.analysis_artifact_relpaths = []
-        self.overall_score_pct = 0.0
-        self.student_reps = 0
-        self.expert_reps = 0
-        self.good_reps = 0
-        self.serious_reps = 0
-        self.summary = ""
-        self.coach_feedback = ""
-        self.main_errors = []
-        self.rep_results = []
+        self._clear_results()
         self.is_uploading = False
 
         return [rx.clear_selected_files(UPLOAD_ID), rx.toast("Đã chọn video.", level="success")]
 
     def clear_student_video(self):
         self._delete_student_temp_file()
-        self._delete_analysis_artifacts()
-        self.student_video_name = ""
-        self.student_video_temp_path = ""
-        self.student_video_preview_relpath = ""
-        self.analysis_owner_username = ""
-        self.analysis_artifact_relpaths = []
-        self.is_processing = False
-        self.progress_label = ""
-        self.progress_value = 0
-        self.analysis_error = ""
-        self.overall_score_pct = 0.0
-        self.student_reps = 0
-        self.expert_reps = 0
-        self.good_reps = 0
-        self.serious_reps = 0
-        self.summary = ""
-        self.coach_feedback = ""
-        self.main_errors = []
-        self.rep_results = []
+        self._reset_pushup_state()
 
     def start_analysis(self):
         if not self.current_username:
@@ -483,18 +558,209 @@ class AnalysisState(rx.State):
 
         return rx.toast("Đã phân tích xong.", level="success")
 
+    async def upload_taekwondo_video(self, files: list[rx.UploadFile]):
+        if not files:
+            return rx.toast("Chưa có video nào được chọn.", level="warning")
+
+        self.tk_is_uploading = True
+        self.tk_analysis_error = ""
+
+        video = files[0]
+        safe_name = _safe_name(video.filename or "taekwondo-video.mp4")
+        self._delete_tk_student_temp_file()
+
+        upload_root = Path(rx.get_upload_dir())
+        preview_dir = upload_root / "students" / "taekwondo"
+        preview_dir.mkdir(parents=True, exist_ok=True)
+        relpath = Path("students") / "taekwondo" / f"{uuid.uuid4().hex[:10]}-{safe_name}"
+        temp_path = upload_root / relpath
+        temp_path.write_bytes(await video.read())
+
+        self.tk_student_video_name = video.filename or safe_name
+        self.tk_student_video_temp_path = str(temp_path)
+        self.tk_student_video_preview_relpath = relpath.as_posix()
+        self.tk_analysis_owner_username = self.current_username
+        self._clear_taekwondo_results()
+        self.tk_is_uploading = False
+
+        return [rx.clear_selected_files(TK_UPLOAD_ID), rx.toast("Đã chọn video Taekwondo.", level="success")]
+
+    def clear_taekwondo_video(self):
+        self._delete_tk_student_temp_file()
+        self._reset_taekwondo_state()
+
+    def start_taekwondo_analysis(self):
+        if not self.current_username:
+            return rx.toast("Vui lòng đăng nhập trước khi phân tích.", level="warning")
+        if not self.tk_student_video_temp_path:
+            return rx.toast("Vui lòng chọn video trước khi phân tích.", level="warning")
+
+        self.tk_analysis_error = ""
+        self.tk_is_processing = True
+        self.tk_progress_value = 8
+        self.tk_progress_label = "Đang chuẩn bị phân tích Taekwondo..."
+        return AnalysisState.run_taekwondo_analysis
+
+    @rx.event(background=True)
+    async def run_taekwondo_analysis(self):
+        async with self:
+            student_temp_path = self.tk_student_video_temp_path
+            analysis_owner_username = self.current_username
+            self.tk_progress_value = 8
+            self.tk_progress_label = "Đang chuẩn bị phân tích Taekwondo..."
+
+        upload_root = Path(rx.get_upload_dir())
+        analysis_task = asyncio.create_task(
+            rx.run_in_thread(lambda: analyze_taekwondo(student_temp_path, upload_root))
+        )
+        started_at = time.monotonic()
+
+        while not analysis_task.done():
+            elapsed = time.monotonic() - started_at
+            fake_value, fake_label = _fake_taekwondo_progress(elapsed)
+
+            async with self:
+                if (
+                    self.current_username != analysis_owner_username
+                    or self.tk_student_video_temp_path != student_temp_path
+                    or not self.tk_is_processing
+                ):
+                    break
+
+                self.tk_progress_value = max(self.tk_progress_value, fake_value)
+                self.tk_progress_label = fake_label
+
+            await asyncio.sleep(0.7)
+
+        result = await analysis_task
+
+        if result.get("error"):
+            artifact_relpaths = result.get("artifact_relpaths", [])
+            for relpath in artifact_relpaths:
+                _delete_path(str(upload_root / relpath))
+
+            async with self:
+                if (
+                    self.current_username != analysis_owner_username
+                    or self.tk_student_video_temp_path != student_temp_path
+                ):
+                    return None
+                self.tk_analysis_error = result["error"]
+                self.tk_is_processing = False
+                self.tk_progress_label = ""
+                self.tk_progress_value = 0
+                self.tk_moment_results = []
+                self.tk_coach_feedback = ""
+                self.tk_snapshot_relpath = ""
+                self.tk_is_loading_moments = False
+            return rx.toast(result["error"], level="error")
+
+        artifact_relpaths = list(result.get("artifact_relpaths", []))
+        async with self:
+            if (
+                self.current_username != analysis_owner_username
+                or self.tk_student_video_temp_path != student_temp_path
+            ):
+                for relpath in artifact_relpaths:
+                    _delete_path(str(upload_root / relpath))
+                return None
+
+            self.tk_template_ready = True
+            self.tk_template_loading = False
+            self.tk_template_status = "Sẵn sàng"
+            self.tk_overall_similarity_pct = result["overall_similarity_pct"]
+            self.tk_avg_js_distance = result["avg_js_distance"]
+            self.tk_summary = result["summary"]
+            self.tk_coach_feedback = result.get("coach_feedback", "")
+            self.tk_target_pct = int(result.get("target_pct", DEFAULT_TARGET_PCT))
+            self.tk_moment_results = list(result.get("moment_results", []))
+            self.tk_snapshot_relpath = result.get("snapshot_relpath", "")
+            self.tk_artifact_relpaths = _merge_relpaths(self.tk_artifact_relpaths, artifact_relpaths)
+            self.tk_analysis_owner_username = analysis_owner_username
+            self.tk_is_loading_moments = False
+            self.tk_progress_value = 100
+            self.tk_progress_label = "Đã hoàn tất phân tích."
+            self.tk_is_processing = False
+
+        return rx.toast("Đã phân tích Taekwondo xong.", level="success")
+
+    def set_taekwondo_target_pct(self, value):
+        if isinstance(value, (list, tuple)):
+            next_value = int(round(float(value[0]))) if value else self.tk_target_pct
+        else:
+            next_value = int(round(float(value)))
+
+        next_value = min(max(next_value, 5), 50)
+        if next_value == self.tk_target_pct and self.tk_moment_results:
+            return None
+
+        self.tk_target_pct = next_value
+        self.tk_analysis_error = ""
+        if not self.tk_snapshot_relpath or self.tk_is_processing or self.tk_is_loading_moments:
+            return None
+        self.tk_is_loading_moments = True
+        return AnalysisState.refresh_taekwondo_moments
+
+    @rx.event(background=True)
+    async def refresh_taekwondo_moments(self):
+        async with self:
+            snapshot_relpath = self.tk_snapshot_relpath
+            target_pct = self.tk_target_pct
+            analysis_owner_username = self.current_username
+            student_temp_path = self.tk_student_video_temp_path
+
+        if not snapshot_relpath:
+            async with self:
+                self.tk_is_loading_moments = False
+            return None
+
+        upload_root = Path(rx.get_upload_dir())
+        try:
+            result = await rx.run_in_thread(
+                lambda: render_taekwondo_moments(
+                    snapshot_path=snapshot_relpath,
+                    upload_root=upload_root,
+                    target_pct=target_pct,
+                )
+            )
+        except Exception as exc:
+            async with self:
+                if (
+                    self.current_username == analysis_owner_username
+                    and self.tk_snapshot_relpath == snapshot_relpath
+                    and self.tk_student_video_temp_path == student_temp_path
+                ):
+                    self.tk_analysis_error = str(exc)
+                    self.tk_is_loading_moments = False
+            return None
+
+        async with self:
+            if (
+                self.current_username != analysis_owner_username
+                or self.tk_snapshot_relpath != snapshot_relpath
+                or self.tk_student_video_temp_path != student_temp_path
+            ):
+                self.tk_is_loading_moments = False
+                return None
+            self.tk_target_pct = int(result["target_pct"])
+            self.tk_moment_results = list(result["moment_results"])
+            self.tk_artifact_relpaths = _merge_relpaths(
+                self.tk_artifact_relpaths,
+                list(result.get("artifact_relpaths", [])),
+            )
+            self.tk_is_loading_moments = False
+
     def _delete_student_temp_file(self):
         _delete_path(self.student_video_temp_path)
 
     def _delete_analysis_artifacts(self):
-        upload_root = Path(rx.get_upload_dir())
-        parents = set()
-        for relpath in self.analysis_artifact_relpaths:
-            path = upload_root / relpath
-            parents.add(path.parent)
-            _delete_path(str(path))
-        for parent in parents:
-            _delete_empty_dir(parent)
+        _delete_relpaths(self.analysis_artifact_relpaths)
+
+    def _delete_tk_student_temp_file(self):
+        _delete_path(self.tk_student_video_temp_path)
+
+    def _delete_tk_analysis_artifacts(self):
+        _delete_relpaths(self.tk_artifact_relpaths)
 
     def _refresh_exercises(self):
         self.exercise_options = list_exercises()
@@ -528,29 +794,47 @@ class AnalysisState(rx.State):
         self.coach_feedback = ""
         self.main_errors = []
         self.rep_results = []
+        self.progress_label = ""
+        self.progress_value = 0
+        self.is_processing = False
 
-    def _clear_account_scoped_state(self):
-        self._delete_student_temp_file()
-        self._delete_analysis_artifacts()
+    def _clear_taekwondo_results(self):
+        self._delete_tk_analysis_artifacts()
+        self.tk_snapshot_relpath = ""
+        self.tk_artifact_relpaths = []
+        self.tk_analysis_error = ""
+        self.tk_overall_similarity_pct = 0.0
+        self.tk_avg_js_distance = 0.0
+        self.tk_summary = ""
+        self.tk_coach_feedback = ""
+        self.tk_target_pct = DEFAULT_TARGET_PCT
+        self.tk_moment_results = []
+        self.tk_is_loading_moments = False
+        self.tk_progress_label = ""
+        self.tk_progress_value = 0
+        self.tk_is_processing = False
+
+    def _reset_pushup_state(self):
         self.student_video_name = ""
         self.student_video_temp_path = ""
         self.student_video_preview_relpath = ""
-        self.analysis_artifact_relpaths = []
         self.analysis_owner_username = ""
         self.is_uploading = False
-        self.is_processing = False
-        self.progress_label = ""
-        self.progress_value = 0
-        self.analysis_error = ""
-        self.overall_score_pct = 0.0
-        self.student_reps = 0
-        self.expert_reps = 0
-        self.good_reps = 0
-        self.serious_reps = 0
-        self.summary = ""
-        self.coach_feedback = ""
-        self.main_errors = []
-        self.rep_results = []
+        self._clear_results()
+
+    def _reset_taekwondo_state(self):
+        self.tk_student_video_name = ""
+        self.tk_student_video_temp_path = ""
+        self.tk_student_video_preview_relpath = ""
+        self.tk_analysis_owner_username = ""
+        self.tk_is_uploading = False
+        self._clear_taekwondo_results()
+
+    def _clear_account_scoped_state(self):
+        self._delete_student_temp_file()
+        self._delete_tk_student_temp_file()
+        self._reset_pushup_state()
+        self._reset_taekwondo_state()
         self.admin_template_title = ""
         self.admin_template_description = ""
         self.admin_uploading_template = False
@@ -568,6 +852,29 @@ def _delete_path(path: str) -> None:
         Path(path).unlink(missing_ok=True)
     except OSError:
         pass
+
+
+def _delete_relpaths(relpaths: list[str]) -> None:
+    if not relpaths:
+        return
+    upload_root = Path(rx.get_upload_dir())
+    parents = set()
+    for relpath in relpaths:
+        path = upload_root / relpath
+        parents.add(path.parent)
+        _delete_path(str(path))
+    for parent in sorted(parents, key=lambda item: len(item.parts), reverse=True):
+        _delete_empty_dir(parent)
+
+
+def _merge_relpaths(existing: list[str], new_paths: list[str]) -> list[str]:
+    ordered: list[str] = []
+    seen: set[str] = set()
+    for path in [*existing, *new_paths]:
+        if path and path not in seen:
+            ordered.append(path)
+            seen.add(path)
+    return ordered
 
 
 def _cleanup_stale_temp_files(max_age_seconds: int = 6 * 60 * 60) -> None:
@@ -599,17 +906,18 @@ def _cleanup_stale_files(directory: Path, max_age_seconds: int) -> None:
 
     for path in paths:
         try:
-            if not path.is_file() or path.stat().st_mtime >= cutoff:
-                continue
-            parent = path.parent
-            _delete_path(str(path))
-            _delete_empty_dir(parent)
+            if path.is_file() and path.stat().st_mtime < cutoff:
+                path.unlink(missing_ok=True)
         except OSError:
             continue
 
+    for path in sorted(paths, key=lambda item: len(item.parts), reverse=True):
+        if path.is_dir():
+            _delete_empty_dir(path)
 
-def _delete_empty_dir(path: Path) -> None:
+
+def _delete_empty_dir(directory: Path) -> None:
     try:
-        path.rmdir()
+        directory.rmdir()
     except OSError:
         pass

@@ -2,10 +2,16 @@ from __future__ import annotations
 
 import reflex as rx
 
-from reflex_frontend.state import AnalysisState, ADMIN_TEMPLATE_UPLOAD_ID, UPLOAD_ID
+from reflex_frontend.state import (
+    ADMIN_TEMPLATE_UPLOAD_ID,
+    TK_UPLOAD_ID,
+    UPLOAD_ID,
+    AnalysisState,
+)
 
 
-TEMPLATE_VIDEO_PATH = "/push_up_template.mp4"
+PUSHUP_TEMPLATE_VIDEO_PATH = "/push_up_template.mp4"
+TAEKWONDO_TEMPLATE_VIDEO_PATH = "/video_vo_su.mp4"
 
 COLORS = {
     "bg": "#F6F8FB",
@@ -70,7 +76,7 @@ def navbar() -> rx.Component:
             rx.hstack(
                 rx.link("Trang chủ", href="/", style=link_style),
                 rx.link("Bài tập", href="/exercises", style=link_style),
-                rx.link("Phân tích", href="/exercises/pushup", style=link_style),
+                rx.link("Phân tích", href="/exercises", style=link_style),
                 rx.cond(
                     AnalysisState.is_admin,
                     rx.link("Admin", href="/admin/templates", style=link_style),
@@ -131,7 +137,7 @@ def navbar() -> rx.Component:
 def footer() -> rx.Component:
     return rx.box(
         rx.text(
-            "AI Coach Gym · Phân tích kỹ thuật hít đất bằng AI",
+            "AI Coach Gym · Phân tích kỹ thuật hít đất và Taekwondo bằng AI",
             color=COLORS["muted"],
             font_size="0.9rem",
             text_align="center",
@@ -357,21 +363,21 @@ def home_page_content() -> rx.Component:
                 rx.vstack(
                     badge("AI Fitness Coach", "success"),
                     rx.heading(
-                        "AI Coach phân tích video hít đất của bạn",
+                        "AI Coach phân tích video hít đất và Taekwondo",
                         font_size=["2.35rem", "3.55rem"],
                         line_height="1.04",
                         letter_spacing="0",
                         max_width="720px",
                     ),
                     rx.text(
-                        "Tải video tập luyện lên, nhận điểm kỹ thuật từng rep, phát hiện lỗi như võng lưng, mông quá cao, chưa xuống đủ sâu và nhận gợi ý sửa lỗi bằng tiếng Việt.",
+                        "Tải video tập luyện lên để nhận phân tích kỹ thuật bằng tiếng Việt. Hiện hệ thống hỗ trợ chấm rep hít đất và so sánh chuỗi động tác Taekwondo với video mẫu cố định.",
                         color=COLORS["muted"],
                         font_size="1.08rem",
                         line_height="1.75",
                         max_width="680px",
                     ),
                     rx.hstack(
-                        rx.link(primary_button("Phân tích video ngay", "arrow-right"), href="/exercises/pushup"),
+                        rx.link(primary_button("Phân tích video ngay", "arrow-right"), href="/exercises"),
                         rx.link(secondary_button("Xem bài tập", "dumbbell"), href="/exercises"),
                         spacing="3",
                         wrap="wrap",
@@ -595,13 +601,13 @@ def final_cta() -> rx.Component:
     return card(
         rx.hstack(
             rx.vstack(
-                rx.heading("Sẵn sàng kiểm tra form hít đất?", font_size="1.55rem"),
-                rx.text("Upload video và nhận phân tích bằng tiếng Việt trong vài bước.", color=COLORS["muted"]),
+                rx.heading("Sẵn sàng kiểm tra kỹ thuật tập luyện?", font_size="1.55rem"),
+                rx.text("Chọn bài tập phù hợp và nhận phân tích bằng tiếng Việt trong vài bước.", color=COLORS["muted"]),
                 spacing="2",
                 align="start",
             ),
             rx.spacer(),
-            rx.link(primary_button("Phân tích video ngay", "arrow-right"), href="/exercises/pushup"),
+            rx.link(primary_button("Phân tích video ngay", "arrow-right"), href="/exercises"),
             width="100%",
             align="center",
             wrap="wrap",
@@ -616,7 +622,7 @@ def exercises_page_content() -> rx.Component:
             page_header(
                 "Bài tập",
                 "Chọn bài tập để phân tích",
-                "Hiện tại AI Coach Gym hỗ trợ phân tích hít đất từ video.",
+                "Hiện tại AI Coach Gym hỗ trợ phân tích hít đất và Taekwondo từ video.",
                 "info",
             ),
             rx.vstack(
@@ -667,7 +673,7 @@ def exercise_list_card(exercise: dict) -> rx.Component:
 
 def exercise_card_body(exercise: dict) -> rx.Component:
     return rx.vstack(
-        exercise_thumbnail(exercise["is_available"]),
+        exercise_thumbnail(exercise),
         rx.hstack(
             rx.text(exercise["title"], font_weight="900", font_size="1.16rem"),
             rx.cond(
@@ -691,12 +697,16 @@ def exercise_card_body(exercise: dict) -> rx.Component:
     )
 
 
-def exercise_thumbnail(is_available) -> rx.Component:
+def exercise_thumbnail(exercise: dict) -> rx.Component:
     return rx.box(
         rx.cond(
-            is_available,
+            exercise["is_available"],
             rx.video(
-                src=TEMPLATE_VIDEO_PATH,
+                src=rx.cond(
+                    exercise["slug"] == "taekwondo",
+                    TAEKWONDO_TEMPLATE_VIDEO_PATH,
+                    PUSHUP_TEMPLATE_VIDEO_PATH,
+                ),
                 width="100%",
                 height="100%",
                 muted=True,
@@ -816,6 +826,497 @@ def pushup_analysis_page_content() -> rx.Component:
             align="start",
             width="100%",
         )
+    )
+
+
+def taekwondo_analysis_page_content() -> rx.Component:
+    return shell(
+        rx.vstack(
+            page_header(
+                "Taekwondo",
+                "Phân tích Taekwondo",
+                "Dùng video mẫu cố định của võ sư để so sánh tổng thể, chọn các khoảnh khắc lệch nhiều và nhận nhận xét từ coach.",
+            ),
+            taekwondo_analysis_stepper(),
+            rx.grid(
+                taekwondo_sample_video_card(),
+                taekwondo_upload_video_card(),
+                columns="repeat(auto-fit, minmax(min(100%, 340px), 1fr))",
+                gap="22px",
+                width="100%",
+                align_items="stretch",
+            ),
+            taekwondo_tips_card(),
+            taekwondo_action_bar(),
+            rx.cond(AnalysisState.tk_is_processing, taekwondo_loading_steps_card(), rx.fragment()),
+            rx.cond(AnalysisState.tk_analysis_error != "", taekwondo_error_card(), rx.fragment()),
+            rx.cond(AnalysisState.tk_has_results, taekwondo_results_panel(), rx.fragment()),
+            spacing="6",
+            align="start",
+            width="100%",
+        )
+    )
+
+
+def taekwondo_analysis_stepper() -> rx.Component:
+    return card(
+        rx.grid(
+            analysis_step(
+                "1",
+                "Xem mẫu",
+                "Video võ sư đã được cố định",
+                ~AnalysisState.tk_has_student_video,
+                AnalysisState.tk_has_student_video,
+            ),
+            analysis_step(
+                "2",
+                "Upload video",
+                "Tải video Taekwondo của bạn lên",
+                AnalysisState.tk_has_student_video & ~AnalysisState.tk_has_results & ~AnalysisState.tk_is_processing,
+                AnalysisState.tk_has_results,
+            ),
+            analysis_step(
+                "3",
+                "Nhận kết quả",
+                "Xem tổng quan và khoảnh khắc lệch nhiều",
+                AnalysisState.tk_is_processing,
+                AnalysisState.tk_has_results,
+            ),
+            columns="repeat(auto-fit, minmax(min(100%, 220px), 1fr))",
+            gap="12px",
+            width="100%",
+        ),
+        padding="14px",
+        border_radius="18px",
+    )
+
+
+def taekwondo_sample_video_card() -> rx.Component:
+    return video_shell(
+        "Video mẫu",
+        "Võ sư · data/templates/video_vo_su.mp4",
+        badge(AnalysisState.tk_template_status, "success"),
+        rx.video(
+            src=TAEKWONDO_TEMPLATE_VIDEO_PATH,
+            controls=True,
+            width="100%",
+            height="300px",
+            border_radius="14px",
+            object_fit="cover",
+            background=COLORS["surface_soft"],
+        ),
+        rx.box(
+            rx.text(
+                "Video mẫu Taekwondo được cố định và xử lý sẵn. Màn hình này không cho thay đổi template.",
+                color=COLORS["muted"],
+                font_size="0.92rem",
+                line_height="1.6",
+            ),
+            background=COLORS["surface_soft"],
+            border=f"1px solid {COLORS['border']}",
+            border_radius="13px",
+            padding="12px",
+            width="100%",
+        ),
+    )
+
+
+def taekwondo_upload_video_card() -> rx.Component:
+    return video_shell(
+        "Video của bạn",
+        rx.cond(
+            AnalysisState.tk_has_student_video,
+            AnalysisState.tk_student_video_name,
+            "MP4/MOV · nên quay ngang, thấy rõ toàn thân và toàn bài",
+        ),
+        rx.cond(AnalysisState.tk_has_student_video, badge("Đã tải lên", "success"), badge("Chưa có video", "neutral")),
+        rx.cond(AnalysisState.tk_has_student_video, taekwondo_uploaded_video_preview(), taekwondo_upload_dropzone()),
+    )
+
+
+def taekwondo_upload_dropzone() -> rx.Component:
+    return rx.upload(
+        rx.vstack(
+            rx.box(
+                rx.icon("cloud-upload", size=34, color=COLORS["primary"]),
+                width="68px",
+                height="68px",
+                border_radius="18px",
+                background=COLORS["primary_soft"],
+                display="flex",
+                align_items="center",
+                justify_content="center",
+            ),
+            rx.text("Tải video Taekwondo lên", font_weight="900", font_size="1.08rem"),
+            rx.text("MP4/MOV · thấy rõ toàn thân và toàn chuỗi động tác", color=COLORS["muted"], font_size="0.92rem"),
+            rx.text("Bấm để chọn hoặc kéo thả", color=COLORS["muted"], font_size="0.88rem"),
+            spacing="3",
+            align="center",
+            justify="center",
+            min_height="300px",
+            width="100%",
+            text_align="center",
+        ),
+        id=TK_UPLOAD_ID,
+        accept={"video/mp4": [".mp4"], "video/quicktime": [".mov"]},
+        max_files=1,
+        multiple=False,
+        on_drop=AnalysisState.upload_taekwondo_video(rx.upload_files(upload_id=TK_UPLOAD_ID)),
+        border=f"2px dashed {COLORS['border']}",
+        border_radius="16px",
+        background=COLORS["surface_soft"],
+        padding="0",
+        width="100%",
+        cursor="pointer",
+        drag_active_style={"border_color": COLORS["primary"], "background": COLORS["primary_soft"]},
+    )
+
+
+def taekwondo_uploaded_video_preview() -> rx.Component:
+    return rx.vstack(
+        rx.video(
+            src=rx.get_upload_url(AnalysisState.tk_student_video_preview_relpath),
+            controls=True,
+            width="100%",
+            height="300px",
+            border_radius="14px",
+            object_fit="cover",
+            background=COLORS["surface_soft"],
+        ),
+        rx.hstack(
+            rx.icon("shield-check", size=17, color=COLORS["primary"]),
+            rx.text(
+                "Video chỉ dùng để phân tích trong phiên hiện tại. Kết quả Taekwondo sẽ được tạo từ video bạn vừa tải lên.",
+                color=COLORS["muted"],
+                font_size="0.9rem",
+                line_height="1.45",
+            ),
+            rx.spacer(),
+            soft_action_button("Đổi video", "refresh-cw", on_click=AnalysisState.clear_taekwondo_video),
+            width="100%",
+            align="center",
+            wrap="wrap",
+        ),
+        spacing="3",
+        width="100%",
+        align="start",
+    )
+
+
+def taekwondo_tips_card() -> rx.Component:
+    tips = [
+        ("maximize", "Quay rõ toàn thân"),
+        ("camera", "Giữ camera ổn định, ít rung"),
+        ("sun", "Đủ sáng để thấy khớp tay chân"),
+        ("eye", "Không bị che khuất trong suốt bài"),
+        ("repeat", "Thực hiện trọn chuỗi động tác cần so sánh"),
+    ]
+    return card(
+        rx.vstack(
+            rx.hstack(icon_box("circle-check", "primary_soft"), rx.text("Lưu ý khi quay video Taekwondo", font_weight="900"), spacing="3", align="center"),
+            rx.grid(
+                *[tip_item(icon, text) for icon, text in tips],
+                columns="repeat(auto-fit, minmax(min(100%, 190px), 1fr))",
+                gap="10px",
+                width="100%",
+            ),
+            spacing="4",
+            align="start",
+        ),
+        padding="18px",
+        border_radius="18px",
+    )
+
+
+def taekwondo_action_bar() -> rx.Component:
+    return card(
+        rx.hstack(
+            rx.vstack(
+                rx.text(taekwondo_action_bar_title(), font_weight="900", font_size="1.08rem"),
+                rx.text(taekwondo_action_bar_text(), color=COLORS["muted"], font_size="0.92rem"),
+                spacing="1",
+                align="start",
+            ),
+            rx.spacer(),
+            rx.cond(
+                AnalysisState.is_authenticated,
+                primary_button(
+                    "Phân tích",
+                    "scan-line",
+                    on_click=AnalysisState.start_taekwondo_analysis,
+                    disabled=AnalysisState.tk_analysis_disabled,
+                    loading=AnalysisState.tk_is_processing,
+                ),
+                rx.link(primary_button("Đăng nhập", "log-in"), href="/login"),
+            ),
+            width="100%",
+            align="center",
+            wrap="wrap",
+        ),
+        padding="18px",
+        border_radius="18px",
+    )
+
+
+def taekwondo_action_bar_title():
+    return rx.cond(
+        AnalysisState.is_authenticated,
+        rx.cond(
+            AnalysisState.tk_has_student_video,
+            "Sẵn sàng phân tích video Taekwondo",
+            "Hãy tải video Taekwondo của bạn lên trước",
+        ),
+        "Đăng nhập để phân tích video của bạn",
+    )
+
+
+def taekwondo_action_bar_text():
+    return rx.cond(
+        AnalysisState.is_authenticated,
+        rx.cond(
+            AnalysisState.tk_has_student_video,
+            "Hệ thống sẽ so sánh tổng thể với video mẫu cố định, chọn 3 khoảnh khắc lệch nhiều và sinh nhận xét coach.",
+            "Nút phân tích sẽ mở sau khi bạn upload video Taekwondo.",
+        ),
+        "Bạn cần đăng nhập để sử dụng chức năng phân tích.",
+    )
+
+
+def taekwondo_loading_steps_card() -> rx.Component:
+    return card(
+        rx.vstack(
+            rx.hstack(icon_box("activity", "blue"), rx.text("Đang phân tích video Taekwondo", font_weight="900", font_size="1.12rem"), spacing="3", align="center"),
+            rx.text(AnalysisState.tk_progress_label, color=COLORS["muted"], font_size="0.95rem"),
+            rx.progress(value=AnalysisState.tk_progress_value, width="100%"),
+            rx.grid(
+                taekwondo_loading_step("Kiểm tra video", 12, 0),
+                taekwondo_loading_step("Nhận diện tư thế", 36, 12),
+                taekwondo_loading_step("So sánh với mẫu", 60, 36),
+                taekwondo_loading_step("Chọn khoảnh khắc lệch", 78, 60),
+                taekwondo_loading_step("Tạo kết quả", 90, 78),
+                columns="repeat(auto-fit, minmax(min(100%, 180px), 1fr))",
+                gap="10px",
+                width="100%",
+            ),
+            spacing="4",
+            align="start",
+        ),
+        border=f"1px solid {COLORS['blue_soft']}",
+        background="linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%)",
+    )
+
+
+def taekwondo_loading_step(label: str, threshold: int, active_from: int) -> rx.Component:
+    done = AnalysisState.tk_progress_value >= threshold
+    current = (AnalysisState.tk_progress_value >= active_from) & (AnalysisState.tk_progress_value < threshold)
+    return rx.hstack(
+        rx.box(
+            rx.cond(
+                done,
+                rx.icon("check", size=14, color="white"),
+                rx.cond(
+                    current,
+                    rx.spinner(size="1"),
+                    rx.icon("clock", size=14, color=COLORS["muted"]),
+                ),
+            ),
+            width="26px",
+            height="26px",
+            border_radius="999px",
+            display="flex",
+            align_items="center",
+            justify_content="center",
+            background=rx.cond(done, COLORS["primary"], rx.cond(current, COLORS["blue_soft"], COLORS["surface_soft"])),
+            flex_shrink="0",
+        ),
+        rx.text(label, color=rx.cond(done | current, COLORS["text"], COLORS["muted"]), font_size="0.88rem", font_weight="700"),
+        spacing="2",
+        align="center",
+        background=rx.cond(current, "#EFF6FF", COLORS["surface"]),
+        border=rx.cond(current, f"1px solid {COLORS['blue_soft']}", f"1px solid {COLORS['border']}"),
+        border_radius="12px",
+        padding="9px",
+    )
+
+
+def taekwondo_error_card() -> rx.Component:
+    return card(
+        rx.vstack(
+            rx.hstack(icon_box("triangle-alert", "danger"), rx.text("Không thể phân tích video Taekwondo", font_weight="900", font_size="1.12rem"), spacing="3", align="center"),
+            rx.text(AnalysisState.tk_analysis_error, color=COLORS["danger"], line_height="1.6"),
+            rx.grid(
+                tip_item("maximize", "Quay rõ toàn thân"),
+                tip_item("sun", "Đủ ánh sáng"),
+                tip_item("camera", "Camera ít rung"),
+                tip_item("eye", "Toàn bộ động tác không bị che"),
+                columns="repeat(auto-fit, minmax(min(100%, 190px), 1fr))",
+                gap="10px",
+                width="100%",
+            ),
+            secondary_button("Đổi video", "refresh-cw", on_click=AnalysisState.clear_taekwondo_video),
+            spacing="4",
+            align="start",
+        ),
+        border=f"1px solid {COLORS['danger_soft']}",
+        background="linear-gradient(135deg, #FFFFFF 0%, #FEF2F2 100%)",
+    )
+
+
+def taekwondo_results_panel() -> rx.Component:
+    return rx.vstack(
+        taekwondo_result_hero(),
+        rx.grid(
+            metric_card("Độ tương đồng tổng thể", f"{AnalysisState.tk_overall_similarity_pct}%", "So với video mẫu cố định", "success"),
+            metric_card("JS trung bình", AnalysisState.tk_avg_js_distance, "Độ lệch phân phối góc khớp", "info"),
+            columns="repeat(auto-fit, minmax(min(100%, 240px), 1fr))",
+            gap="14px",
+            width="100%",
+        ),
+        taekwondo_coach_feedback_card(),
+        taekwondo_moments_section(),
+        spacing="5",
+        width="100%",
+        align="start",
+        padding_top="8px",
+    )
+
+
+def taekwondo_result_hero() -> rx.Component:
+    return card(
+        rx.vstack(
+            badge("Kết quả phân tích", "success"),
+            rx.heading(f"{AnalysisState.tk_overall_similarity_pct}%", font_size=["2.6rem", "3.2rem"], color=COLORS["primary_dark"], line_height="1"),
+            rx.text(AnalysisState.tk_summary, color=COLORS["muted"], line_height="1.7"),
+            rx.hstack(
+                secondary_button("Phân tích video khác", "refresh-cw", on_click=AnalysisState.clear_taekwondo_video),
+                spacing="3",
+                wrap="wrap",
+            ),
+            spacing="4",
+            align="start",
+            width="100%",
+        ),
+        background="linear-gradient(135deg, #FFFFFF 0%, #ECFDF5 100%)",
+    )
+
+
+def taekwondo_coach_feedback_card() -> rx.Component:
+    return card(
+        rx.vstack(
+            section_header("Coach nhận xét", "Nhận xét này được tạo từ số liệu tổng thể và các khớp lệch nhiều nhất."),
+            rx.markdown(
+                AnalysisState.tk_coach_feedback,
+                width="100%",
+                color=COLORS["text"],
+            ),
+            spacing="4",
+            align="start",
+            width="100%",
+        ),
+        padding="18px",
+    )
+
+
+def taekwondo_moments_section() -> rx.Component:
+    return card(
+        rx.box(
+            rx.vstack(
+                section_header("Phân tích Khoảnh khắc theo Độ lệch Tổng thể", "Chọn mức độ lệch mục tiêu để xem 3 khoảnh khắc đại diện theo từng đoạn của bài."),
+                rx.vstack(
+                    rx.hstack(
+                        rx.text("Mức độ lệch mục tiêu", font_weight="900", font_size="0.94rem"),
+                        rx.spacer(),
+                        badge(f"{AnalysisState.tk_target_pct}%", "info"),
+                        width="100%",
+                        align="center",
+                    ),
+                    rx.slider(
+                        key=AnalysisState.tk_snapshot_relpath,
+                        default_value=[AnalysisState.tk_target_pct],
+                        min=5,
+                        max=50,
+                        step=1,
+                        disabled=AnalysisState.tk_moments_disabled,
+                        on_value_commit=AnalysisState.set_taekwondo_target_pct,
+                        width="100%",
+                    ),
+                    rx.cond(
+                        AnalysisState.tk_is_loading_moments,
+                        rx.text("Đang tải lại các khoảnh khắc theo mức lệch mới...", color=COLORS["muted"], font_size="0.88rem"),
+                        rx.fragment(),
+                    ),
+                    spacing="3",
+                    width="100%",
+                    align="start",
+                ),
+                rx.vstack(
+                    rx.foreach(AnalysisState.tk_moment_results, taekwondo_moment_item),
+                    spacing="4",
+                    width="100%",
+                    align="start",
+                ),
+                spacing="4",
+                align="start",
+                width="100%",
+                opacity=rx.cond(AnalysisState.tk_is_loading_moments, "0.42", "1"),
+                pointer_events=rx.cond(AnalysisState.tk_is_loading_moments, "none", "auto"),
+                transition="opacity 160ms ease",
+            ),
+            rx.cond(
+                AnalysisState.tk_is_loading_moments,
+                rx.box(
+                    rx.vstack(
+                        rx.spinner(size="3"),
+                        rx.text("Đang render lại khoảnh khắc...", font_weight="800", color=COLORS["text"]),
+                        spacing="3",
+                        align="center",
+                    ),
+                    position="absolute",
+                    inset="0",
+                    display="flex",
+                    align_items="center",
+                    justify_content="center",
+                    background="rgba(255, 255, 255, 0.35)",
+                    border_radius="18px",
+                    z_index="2",
+                ),
+                rx.fragment(),
+            ),
+            position="relative",
+            width="100%",
+        ),
+        padding="18px",
+    )
+
+
+def taekwondo_moment_item(moment: dict) -> rx.Component:
+    return card(
+        rx.vstack(
+            rx.hstack(
+                rx.text(moment["label"], font_weight="900", font_size="1.02rem"),
+                rx.spacer(),
+                badge(f"Lệch {moment['overall_error_pct']}%", "warning"),
+                width="100%",
+                align="center",
+                wrap="wrap",
+            ),
+            rx.text(
+                f"Frame đồng bộ {moment['synced_frame_idx']} · Mẫu gốc {moment['sample_source_frame']} · Học viên gốc {moment['practice_source_frame']}",
+                color=COLORS["muted"],
+                font_size="0.9rem",
+            ),
+            rx.grid(
+                frame_image(f"Mẫu (frame gốc {moment['sample_source_frame']})", moment["sample_frame_path"]),
+                frame_image(f"Thực hiện (frame gốc {moment['practice_source_frame']})", moment["practice_frame_path"]),
+                columns="repeat(auto-fit, minmax(min(100%, 260px), 1fr))",
+                gap="12px",
+                width="100%",
+            ),
+            spacing="4",
+            align="start",
+        ),
+        padding="18px",
+        border_radius="18px",
     )
 
 

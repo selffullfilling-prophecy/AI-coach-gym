@@ -8,15 +8,30 @@ from threading import Lock
 from push_up.auth_store import DB_PATH
 
 
-DEFAULT_EXERCISE = {
-    "slug": "pushup",
-    "title": "Hít đất",
-    "description": "Phân tích kỹ thuật hít đất bằng video mẫu và rule engine hiện có.",
-    "route": "/exercises/pushup",
-    "is_available": True,
-    "created_at": "",
-    "created_by": "system",
-}
+DEFAULT_EXERCISES = [
+    {
+        "slug": "pushup",
+        "title": "Hít đất",
+        "description": "Phân tích kỹ thuật hít đất bằng video mẫu và rule engine hiện có.",
+        "route": "/exercises/pushup",
+        "is_available": True,
+        "created_at": "",
+        "created_by": "system",
+    },
+    {
+        "slug": "taekwondo",
+        "title": "Taekwondo",
+        "description": "Phân tích chuỗi động tác Taekwondo/poomsae so với video mẫu cố định và các khoảnh khắc lệch nhiều.",
+        "route": "/exercises/taekwondo",
+        "is_available": True,
+        "created_at": "",
+        "created_by": "system",
+    },
+]
+
+DEFAULT_EXERCISE_SLUG = "pushup"
+BUILT_IN_EXERCISES = {item["slug"]: item for item in DEFAULT_EXERCISES}
+BUILT_IN_ORDER = {item["slug"]: index for index, item in enumerate(DEFAULT_EXERCISES)}
 
 _exercise_db_lock = Lock()
 _exercise_db_initialized = False
@@ -51,21 +66,24 @@ def _create_exercise_schema() -> None:
             )
             """
         )
-        conn.execute(
+        conn.executemany(
             """
             INSERT OR IGNORE INTO exercises (
                 slug, title, description, route, is_available, created_by
             )
             VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (
-                DEFAULT_EXERCISE["slug"],
-                DEFAULT_EXERCISE["title"],
-                DEFAULT_EXERCISE["description"],
-                DEFAULT_EXERCISE["route"],
-                1,
-                DEFAULT_EXERCISE["created_by"],
-            ),
+            [
+                (
+                    exercise["slug"],
+                    exercise["title"],
+                    exercise["description"],
+                    exercise["route"],
+                    1 if exercise["is_available"] else 0,
+                    exercise["created_by"],
+                )
+                for exercise in DEFAULT_EXERCISES
+            ],
         )
         conn.commit()
 
@@ -77,11 +95,20 @@ def list_exercises() -> list[dict]:
             """
             SELECT slug, title, description, route, is_available, created_at, created_by
             FROM exercises
-            ORDER BY is_available DESC, slug = ? DESC, created_at DESC
-            """,
-            (DEFAULT_EXERCISE["slug"],),
+            ORDER BY is_available DESC, created_at DESC
+            """
         ).fetchall()
-    return [_row_to_exercise(row) for row in rows]
+
+    exercises = [_row_to_exercise(row) for row in rows]
+    return sorted(
+        exercises,
+        key=lambda exercise: (
+            0 if exercise["slug"] in BUILT_IN_ORDER else 1,
+            BUILT_IN_ORDER.get(exercise["slug"], 999),
+            0 if exercise["is_available"] else 1,
+            exercise["slug"],
+        ),
+    )
 
 
 def create_exercise(
@@ -98,8 +125,8 @@ def create_exercise(
 
     if len(clean_title) < 2:
         raise ValueError("Tên bài tập cần ít nhất 2 ký tự.")
-    if clean_slug == DEFAULT_EXERCISE["slug"]:
-        raise ValueError("Bài tập hít đất đã tồn tại.")
+    if clean_slug in BUILT_IN_EXERCISES:
+        raise ValueError(f"Bài tập {BUILT_IN_EXERCISES[clean_slug]['title']} đã tồn tại.")
 
     exercise = {
         "slug": clean_slug,

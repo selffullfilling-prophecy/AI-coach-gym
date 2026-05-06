@@ -10,6 +10,7 @@ from reflex_frontend.ui import (
     home_page_content,
     login_page_content,
     pushup_analysis_page_content,
+    taekwondo_analysis_page_content,
 )
 
 
@@ -27,6 +28,10 @@ def login_page() -> rx.Component:
 
 def pushup_page() -> rx.Component:
     return pushup_analysis_page_content()
+
+
+def taekwondo_page() -> rx.Component:
+    return taekwondo_analysis_page_content()
 
 
 def admin_templates_page() -> rx.Component:
@@ -61,6 +66,12 @@ app.add_page(
     route="/exercises/pushup",
     title="Hít đất | AI Coach Gym",
     on_load=AnalysisState.load_pushup_page,
+)
+app.add_page(
+    taekwondo_page,
+    route="/exercises/taekwondo",
+    title="Taekwondo | AI Coach Gym",
+    on_load=AnalysisState.load_taekwondo_page,
 )
 app.add_page(
     admin_templates_page,
