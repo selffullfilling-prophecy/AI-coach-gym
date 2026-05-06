@@ -1,0 +1,25 @@
+{
+  "version": "1.0",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "python3 -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','codex'],stderr=subprocess.DEVNULL)\" || python -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','codex'],stderr=subprocess.DEVNULL)\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "python3 -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','codex'],stderr=subprocess.DEVNULL)\" || python -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','codex'],stderr=subprocess.DEVNULL)\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "templates": [
+    {
+      "id": "pushup-default",
+      "exercise": "pushup",
+      "title": "Hít đất chuẩn",
+      "description": "Video mẫu mặc định dùng để so sánh kỹ thuật hít đất.",
+      "video_path": "data/templates/push_up_template.mp4",
+      "public_url": "/push_up_template.mp4",
+      "is_active": true
+    }
+  ]
+}

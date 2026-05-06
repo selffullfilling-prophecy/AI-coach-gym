@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "hooks": {
+    "beforeSubmitPrompt": [
+      {
+        "command": "python3 -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','cursor'],stderr=subprocess.DEVNULL)\" || python -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','cursor'],stderr=subprocess.DEVNULL)\""
+      }
+    ],
+    "stop": [
+      {
+        "command": "python3 -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','cursor'],stderr=subprocess.DEVNULL)\" || python -c \"import sys,subprocess;subprocess.run([sys.executable,'scripts/log_hook.py','--tool','cursor'],stderr=subprocess.DEVNULL)\""
+      }
+    ]
+  }
+}
