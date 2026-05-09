@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>AI Analysis Workspace | AICoaching</title>
+<!-- Google Fonts -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Anybody:wght@700;800&amp;family=Inter:wght@400&amp;family=JetBrains+Mono:wght@500;700&amp;display=swap" rel="stylesheet"/>
+<!-- Material Symbols -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<!-- Tailwind Config -->
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "secondary-container": "#03b5d3",
+                        "tertiary-fixed": "#e0e3e5",
+                        "primary": "#4be277",
+                        "secondary-fixed-dim": "#4cd7f6",
+                        "inverse-on-surface": "#283044",
+                        "on-secondary-fixed-variant": "#004e5c",
+                        "surface-tint": "#4ae176",
+                        "secondary-fixed": "#acedff",
+                        "on-error": "#690005",
+                        "primary-container": "#22c55e",
+                        "surface-dim": "#0b1326",
+                        "on-tertiary": "#2d3133",
+                        "surface-container-lowest": "#060e20",
+                        "surface-container": "#171f33",
+                        "on-secondary-container": "#00424e",
+                        "primary-fixed": "#6bff8f",
+                        "on-tertiary-fixed": "#191c1e",
+                        "on-primary-fixed": "#002109",
+                        "on-tertiary-container": "#3d4042",
+                        "inverse-primary": "#006e2f",
+                        "surface-container-highest": "#2d3449",
+                        "on-tertiary-fixed-variant": "#444749",
+                        "on-primary-fixed-variant": "#005321",
+                        "on-secondary": "#003640",
+                        "surface-bright": "#31394d",
+                        "secondary": "#4cd7f6",
+                        "surface-container-low": "#131b2e",
+                        "surface-variant": "#2d3449",
+                        "error": "#ffb4ab",
+                        "on-primary": "#003915",
+                        "on-surface": "#dae2fd",
+                        "primary-fixed-dim": "#4ae176",
+                        "background": "#0b1326",
+                        "on-primary-container": "#004b1e",
+                        "inverse-surface": "#dae2fd",
+                        "on-error-container": "#ffdad6",
+                        "tertiary-fixed-dim": "#c4c7c9",
+                        "outline": "#869585",
+                        "surface-container-high": "#222a3d",
+                        "outline-variant": "#3d4a3d",
+                        "tertiary": "#c5c7c9",
+                        "on-secondary-fixed": "#001f26",
+                        "tertiary-container": "#a9acae",
+                        "on-surface-variant": "#bccbb9",
+                        "error-container": "#93000a",
+                        "on-background": "#dae2fd",
+                        "surface": "#0b1326"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.125rem",
+                        "lg": "0.25rem",
+                        "xl": "0.5rem",
+                        "full": "0.75rem"
+                    },
+                    "spacing": {
+                        "margin-desktop": "40px",
+                        "gutter": "16px",
+                        "safe-area": "32px",
+                        "unit": "4px",
+                        "margin-mobile": "20px"
+                    },
+                    "fontFamily": {
+                        "body-md": ["inter"],
+                        "data-lg": ["jetbrainsMono"],
+                        "data-sm": ["jetbrainsMono"],
+                        "headline-lg": ["anybody"],
+                        "headline-lg-mobile": ["anybody"],
+                        "label-caps": ["jetbrainsMono"],
+                        "display-lg": ["anybody"]
+                    },
+                    "fontSize": {
+                        "body-md": ["16px", { "lineHeight": "1.5", "fontWeight": "400" }],
+                        "data-lg": ["24px", { "lineHeight": "1.2", "letterSpacing": "-0.05em", "fontWeight": "700" }],
+                        "data-sm": ["12px", { "lineHeight": "1.0", "fontWeight": "500" }],
+                        "headline-lg": ["32px", { "lineHeight": "1.2", "fontWeight": "700" }],
+                        "headline-lg-mobile": ["28px", { "lineHeight": "1.2", "fontWeight": "700" }],
+                        "label-caps": ["10px", { "lineHeight": "1.0", "letterSpacing": "0.1em", "fontWeight": "700" }],
+                        "display-lg": ["48px", { "lineHeight": "1.1", "letterSpacing": "-0.02em", "fontWeight": "800" }]
+                    }
+                }
+            }
+        }
+    </script>
+<style>
+        body {
+            background-color: theme('colors.background');
+            color: theme('colors.on-background');
+            /* Fallback dark void background if image fails */
+            background-image: radial-gradient(circle at 50% 0%, theme('colors.surface-container-high'), theme('colors.background') 80%);
+            background-attachment: fixed;
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+<!-- TopNavBar (Global Header, hidden on lg desktop where SideNav takes over structural navigation, but kept for brand anchor) -->
+<nav class="fixed top-0 w-full z-50 flex justify-between items-center px-margin-mobile md:px-margin-desktop h-20 bg-surface/70 backdrop-blur-xl text-primary font-headline-lg text-headline-lg-mobile md:text-headline-lg border-b border-white/10 lg:pl-[calc(16rem+40px)]">
+<div class="flex items-center gap-gutter">
+<span class="font-display-lg text-display-lg tracking-tighter text-primary">AICoaching</span>
+<div class="hidden md:flex gap-gutter ml-8">
+<!-- Navigation Links -->
+<a class="text-on-surface-variant font-body-md hover:text-primary transition-colors duration-300" href="#">Dashboard</a>
+<a class="text-primary font-bold border-b-2 border-primary pb-1 hover:text-primary transition-colors duration-300" href="#">Analysis</a>
+<a class="text-on-surface-variant font-body-md hover:text-primary transition-colors duration-300" href="#">Library</a>
+</div>
+</div>
+<div class="flex items-center gap-gutter">
+<div class="hidden md:flex gap-unit">
+<button class="p-2 text-on-surface hover:text-primary transition-colors duration-300"><span class="material-symbols-outlined">settings</span></button>
+<button class="p-2 text-on-surface hover:text-primary transition-colors duration-300"><span class="material-symbols-outlined">notifications</span></button>
+</div>
+<button class="hidden md:block px-6 py-2 bg-primary text-on-primary font-label-caps text-label-caps rounded-full hover:bg-primary-fixed transition-colors duration-300">START DRILL</button>
+<img alt="User profile with performance status" class="w-10 h-10 rounded-full border border-primary ml-4" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCGgB6EqQSRgsx1xIF9_FDH1tkp1lBFoPt6-j1xLrT1frARqZA5zpyON0e6IgX-Eyt2vBfY457pSc97mjx9GtpnTuK4gQakQr_YJ6w3kT7_HjqYFJzD0AqjU0tL5jUOAEq7qQmxV9r7D6yK2oJxDlPrvNxjcNpHNk1tK9MRjzvPa3d5tqGomM2WBgTSumpVyemtmwT_BNJ8S7qL2zlmdJ-PLxVZkB9v7H1yUGg50WCPyVNblRVxrxKHG1Gtr65L9KHOzhpVHj29MzS8"/>
+</div>
+</nav>
+<!-- SideNavBar (Desktop) -->
+<aside class="hidden lg:flex flex-col fixed left-0 top-0 h-full py-8 bg-surface-container-lowest/80 backdrop-blur-2xl text-secondary font-label-caps text-label-caps h-screen w-64 border-r border-white/5 z-50">
+<div class="px-6 mb-8">
+<span class="font-headline-lg text-primary text-2xl">AICoaching</span>
+</div>
+<div class="px-6 mb-8 flex flex-col items-center">
+<img alt="Athlete Profile" class="w-20 h-20 rounded-full border-2 border-surface-variant mb-4" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBYDbX6IO8ZiqZgIMm-gOkvQlGuIQZ5T8ynKenTSLHgQ98PRKc4jJIZho67v7RsfXmqW0f2RqhP9qaQkLRT1hjCzfUc8xMJutcypxjwob6gTPdD5kX7QIGUfZj63qXRPTpEt4539-s9ZyL1Nwvlp4qkjVNn_McghDVYayR2w82PtVZcxrLEVgWFdPd7QBzWcojZmwQA0wvsXQGRMUN6-sKYLHtrsuJdMk6gZgoHoUPqQ3Bc9Bl4t5cH_X5dSLDezRESGu9RZ256h6I6"/>
+<span class="text-on-surface font-body-md font-bold">Athlete_01</span>
+<span class="text-primary font-data-sm text-data-sm mt-1">AI Readiness: 98%</span>
+</div>
+<nav class="flex-1 flex flex-col gap-2">
+<a class="flex items-center gap-4 px-6 py-3 text-on-tertiary-fixed-variant hover:bg-surface-container-highest/50 transition-all duration-200 ease-in-out" href="#"><span class="material-symbols-outlined">home</span>Home</a>
+<a class="flex items-center gap-4 px-6 py-3 text-on-tertiary-fixed-variant hover:bg-surface-container-highest/50 transition-all duration-200 ease-in-out" href="#"><span class="material-symbols-outlined">insights</span>Bio-Stats</a>
+<a class="flex items-center gap-4 px-6 py-3 bg-secondary-container text-on-secondary-container border-l-4 border-secondary transition-all duration-200 ease-in-out" href="#"><span class="material-symbols-outlined">precision_manufacturing</span>AI Analysis</a>
+<a class="flex items-center gap-4 px-6 py-3 text-on-tertiary-fixed-variant hover:bg-surface-container-highest/50 transition-all duration-200 ease-in-out" href="#"><span class="material-symbols-outlined">fitness_center</span>Workouts</a>
+<a class="flex items-center gap-4 px-6 py-3 text-on-tertiary-fixed-variant hover:bg-surface-container-highest/50 transition-all duration-200 ease-in-out" href="#"><span class="material-symbols-outlined">history</span>History</a>
+</nav>
+<div class="px-6 mt-auto">
+<button class="w-full py-3 mb-6 bg-surface-container border border-secondary text-secondary rounded-full hover:bg-secondary/10 transition-colors duration-300">UPGRADE PRO</button>
+<div class="flex flex-col gap-2">
+<a class="flex items-center gap-4 py-2 text-on-tertiary-fixed-variant hover:bg-surface-container-highest/50 transition-all duration-200 ease-in-out" href="#"><span class="material-symbols-outlined">settings</span>Settings</a>
+<a class="flex items-center gap-4 py-2 text-on-tertiary-fixed-variant hover:bg-surface-container-highest/50 transition-all duration-200 ease-in-out" href="#"><span class="material-symbols-outlined">help</span>Support</a>
+</div>
+</div>
+</aside>
+<!-- Main Workspace -->
+<main class="flex-1 pt-24 lg:pl-[calc(16rem+40px)] px-margin-mobile md:px-margin-desktop pb-28 lg:pb-margin-desktop w-full max-w-[1920px] mx-auto">
+<!-- Header Section -->
+<header class="mb-8 flex justify-between items-end">
+<div>
+<div class="flex items-center gap-2 mb-2">
+<span class="w-2 h-2 rounded-full bg-secondary shadow-[0_0_8px_theme('colors.secondary')]"></span>
+<span class="text-secondary font-label-caps text-label-caps uppercase tracking-widest">Live Sync Active</span>
+</div>
+<h1 class="font-headline-lg text-headline-lg-mobile md:text-headline-lg text-on-surface">Kinematic Drive Analysis</h1>
+</div>
+<div class="hidden md:flex gap-4">
+<div class="bg-surface-container/50 backdrop-blur-md border border-white/5 rounded-lg px-4 py-2 flex items-center gap-3">
+<span class="material-symbols-outlined text-on-surface-variant">schedule</span>
+<span class="font-data-lg text-data-lg text-on-surface">00:04:12</span>
+</div>
+<button class="bg-primary text-on-primary px-6 py-2 rounded-lg font-label-caps text-label-caps font-bold hover:shadow-[0_0_15px_rgba(75,226,119,0.4)] transition-all">EXPORT DATA</button>
+</div>
+</header>
+<!-- Grid Layout -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+<!-- Video & Scrubber Area (Span 8) -->
+<div class="lg:col-span-8 flex flex-col gap-gutter">
+<!-- Side-by-Side Videos -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-unit bg-surface-container-lowest/40 p-unit rounded-xl border border-white/5 backdrop-blur-sm">
+<!-- Mentor Video -->
+<div class="relative aspect-[16/9] bg-black rounded-lg overflow-hidden border border-white/10 group">
+<img alt="A high-contrast cinematic shot of an elite athlete in mid-motion during a sprint drill, lit by dramatic rim lighting in a sleek, dark industrial training facility. The aesthetic is modern, tech-focused, and sharp, relying on deep blacks and subtle cool blue atmospheric tones." class="w-full h-full object-cover opacity-80" data-alt="A high-contrast cinematic shot of an elite athlete in mid-motion during a sprint drill, lit by dramatic rim lighting in a sleek, dark industrial training facility. The aesthetic is modern, tech-focused, and sharp, relying on deep blacks and subtle cool blue atmospheric tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAgnOH3za1vWvOnprgu5MbwuzrLdfcH5hye4owd4ZeG7NkXYDZ--YkURkaqXdw1gmW4UIGknZy4D4i9-NTWbHq2XsbcWoFDCYVMbBE4jcxT2VTK1_S3ezYMMaNRKCvfJxevnU2vjbLjzBGE1MAJI6DgQcJLbLe2KgTWk0_Xxhhp7go42TZWHPnSTHn0frTwrqXg9Aw5iCbnHLdq6Qox7mELFhcttko3eEwi5Q7vwMaHZeGbY5w48liqMzLuU5ir9IXLXpYCPe6sqhkl"/>
+<!-- HUD Elements -->
+<div class="absolute top-4 left-4 bg-surface/80 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full flex items-center gap-2">
+<span class="material-symbols-outlined text-[16px] text-primary">verified</span>
+<span class="font-data-sm text-data-sm text-on-surface">MENTOR BASELINE</span>
+</div>
+<div class="absolute bottom-4 right-4 text-primary font-data-lg text-data-lg drop-shadow-md">
+                            100%
+                        </div>
+</div>
+<!-- User Video -->
+<div class="relative aspect-[16/9] bg-black rounded-lg overflow-hidden border border-secondary/30 shadow-[0_0_20px_rgba(3,181,211,0.1)] group">
+<img alt="An athlete performing a similar sprint drill in a brightly lit modern gym, captured in sharp focus. The scene has a slightly cooler color temperature to match the cyber-athletic interface, with deep shadows emphasizing muscle definition." class="w-full h-full object-cover opacity-70" data-alt="An athlete performing a similar sprint drill in a brightly lit modern gym, captured in sharp focus. The scene has a slightly cooler color temperature to match the cyber-athletic interface, with deep shadows emphasizing muscle definition." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBqSClOmKKLqP2uspDHUw7-45Zrg1VfvBSFpzZbs70Zm-y8Hr_gT7I5PDgfpl249uWhr37hIDF2wIRMZNHu_AN7cV_RObosEsDB7-5NgucBaebsX2FC9PXsYdS1gGqWVAVkN2Sczg8hsZntDY52CcGp3gNdG-KyXEVf4D9dxyeLwqh_46dmGMXgHEz7bQQVn-JnWCz6M8k4aYdkGlw0kQe0kzZqYIfFZ8plzaepP26tuCULcZOJnPzg2u0cA15tbofkzornIjnvxPYX"/>
+<!-- AI Skeletal Overlay (Simulated with absolute divs) -->
+<div class="absolute inset-0 pointer-events-none">
+<!-- Spine (Green - Good) -->
+<div class="absolute top-[20%] left-[50%] w-1 h-[40%] bg-primary shadow-[0_0_8px_theme('colors.primary')] rotate-12 origin-top"></div>
+<!-- Right Arm (Red - Error) -->
+<div class="absolute top-[25%] left-[50%] w-[30%] h-1 bg-error shadow-[0_0_8px_theme('colors.error')] -rotate-45 origin-left">
+<div class="absolute -right-2 -top-2 w-4 h-4 rounded-full border-2 border-error bg-surface flex items-center justify-center">
+<span class="w-1 h-1 bg-error rounded-full"></span>
+</div>
+</div>
+<!-- Left Leg (Green) -->
+<div class="absolute top-[60%] left-[45%] w-1 h-[30%] bg-primary shadow-[0_0_8px_theme('colors.primary')] -rotate-12 origin-top"></div>
+</div>
+<!-- HUD Elements -->
+<div class="absolute top-4 left-4 bg-surface/80 backdrop-blur-md border border-secondary/50 px-3 py-1 rounded-full flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+<span class="font-data-sm text-data-sm text-secondary">LIVE ANALYSIS</span>
+</div>
+<!-- Error Callout Floating Label -->
+<div class="absolute top-[35%] right-[10%] bg-error/10 border border-error/50 backdrop-blur-md px-2 py-1 rounded text-error font-data-sm text-data-sm flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">warning</span>
+                            Arm Angle High
+                        </div>
+</div>
+</div>
+<!-- Frame Scrubber -->
+<div class="bg-surface-container/60 backdrop-blur-xl border border-white/5 rounded-xl p-4 flex flex-col gap-4">
+<div class="flex items-center justify-between font-data-sm text-data-sm text-on-surface-variant">
+<span>00:00:00:00</span>
+<span>00:00:04:12</span>
+</div>
+<div class="relative h-8 flex items-center group cursor-pointer">
+<!-- Background Track -->
+<div class="absolute w-full h-2 bg-surface-container-highest rounded-full overflow-hidden">
+<!-- Progress -->
+<div class="h-full bg-secondary w-[45%] relative">
+<div class="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white/30 to-transparent"></div>
+</div>
+</div>
+<!-- Timeline Markers (Errors) -->
+<div class="absolute w-full h-full pointer-events-none">
+<div class="absolute left-[20%] top-1/2 -translate-y-1/2 w-[2px] h-4 bg-error shadow-[0_0_4px_theme('colors.error')]"></div>
+<div class="absolute left-[45%] top-1/2 -translate-y-1/2 w-[2px] h-6 bg-secondary shadow-[0_0_6px_theme('colors.secondary')] z-10"></div> <!-- Current Playhead -->
+<div class="absolute left-[70%] top-1/2 -translate-y-1/2 w-[2px] h-4 bg-error shadow-[0_0_4px_theme('colors.error')]"></div>
+</div>
+<!-- Scrubber Handle -->
+<div class="absolute left-[45%] top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 bg-white rounded-full border-2 border-secondary shadow-[0_0_10px_theme('colors.secondary')] pointer-events-none"></div>
+</div>
+<div class="flex items-center justify-center gap-6 text-on-surface">
+<button class="hover:text-secondary transition-colors"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">skip_previous</span></button>
+<button class="w-12 h-12 rounded-full bg-secondary/10 border border-secondary/30 flex items-center justify-center hover:bg-secondary/20 hover:border-secondary transition-all text-secondary"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1; font-size: 28px;">pause</span></button>
+<button class="hover:text-secondary transition-colors"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">skip_next</span></button>
+</div>
+</div>
+</div>
+<!-- Real-Time Stats Panel (Span 4) -->
+<aside class="lg:col-span-4 flex flex-col gap-gutter">
+<div class="bg-surface/60 backdrop-blur-2xl border border-secondary/20 rounded-xl p-6 flex-1 flex flex-col relative overflow-hidden">
+<!-- Subtle top glow -->
+<div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-secondary to-transparent opacity-50"></div>
+<div class="flex items-center justify-between mb-6 border-b border-white/5 pb-4">
+<h2 class="font-data-lg text-data-lg text-on-surface">Telemetry</h2>
+<span class="bg-secondary/10 text-secondary px-2 py-1 rounded font-label-caps text-label-caps border border-secondary/30 flex items-center gap-1">
+<span class="w-1.5 h-1.5 bg-secondary rounded-full animate-pulse"></span> SYNCING
+                        </span>
+</div>
+<!-- Data Bento Box -->
+<div class="grid grid-cols-2 gap-unit mb-6">
+<!-- Angle Stat -->
+<div class="col-span-2 bg-surface-container/50 border border-white/5 p-4 rounded-lg flex items-center justify-between">
+<div>
+<span class="block font-label-caps text-label-caps text-on-surface-variant mb-1">ELBOW FLEXION</span>
+<div class="flex items-baseline gap-2">
+<span class="font-display-lg text-display-lg text-error">142°</span>
+<span class="font-data-sm text-data-sm text-on-surface-variant">/ 110° IDEAL</span>
+</div>
+</div>
+<!-- Circular Progress Indicator -->
+<div class="relative w-12 h-12 flex items-center justify-center">
+<svg class="w-full h-full transform -rotate-90" viewbox="0 0 36 36">
+<path class="text-surface-variant" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-width="3"></path>
+<path class="text-error" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" fill="none" stroke="currentColor" stroke-dasharray="80, 100" stroke-width="3"></path>
+</svg>
+<span class="absolute material-symbols-outlined text-[16px] text-error">warning</span>
+</div>
+</div>
+<!-- Velocity -->
+<div class="bg-surface-container/50 border border-white/5 p-4 rounded-lg flex flex-col justify-between">
+<span class="block font-label-caps text-label-caps text-on-surface-variant mb-2">PEAK VELOCITY</span>
+<span class="font-headline-lg text-headline-lg text-primary">8.4 <span class="text-data-sm text-on-surface-variant">m/s</span></span>
+<!-- Sparkline simulation -->
+<div class="w-full h-6 mt-2 flex items-end gap-1">
+<div class="w-1/6 bg-primary/30 h-[20%] rounded-t-sm"></div>
+<div class="w-1/6 bg-primary/50 h-[40%] rounded-t-sm"></div>
+<div class="w-1/6 bg-primary/70 h-[70%] rounded-t-sm"></div>
+<div class="w-1/6 bg-primary h-[100%] rounded-t-sm shadow-[0_0_8px_theme('colors.primary')]"></div>
+<div class="w-1/6 bg-primary/80 h-[80%] rounded-t-sm"></div>
+<div class="w-1/6 bg-primary/40 h-[50%] rounded-t-sm"></div>
+</div>
+</div>
+<!-- Symmetry -->
+<div class="bg-surface-container/50 border border-white/5 p-4 rounded-lg flex flex-col justify-between">
+<span class="block font-label-caps text-label-caps text-on-surface-variant mb-2">L/R SYMMETRY</span>
+<span class="font-headline-lg text-headline-lg text-on-surface">92%</span>
+<div class="w-full h-2 bg-surface-variant rounded-full mt-auto mb-1 overflow-hidden relative">
+<div class="absolute left-1/2 top-0 bottom-0 w-[2px] bg-white z-10"></div>
+<div class="absolute right-1/2 top-0 bottom-0 w-[42%] bg-secondary"></div>
+<div class="absolute left-1/2 top-0 bottom-0 w-[50%] bg-primary"></div>
+</div>
+<div class="flex justify-between font-label-caps text-[8px] text-on-surface-variant">
+<span>L: 42%</span>
+<span>R: 50%</span>
+</div>
+</div>
+</div>
+<!-- AI Insights List -->
+<div class="flex-1 mt-4">
+<span class="block font-label-caps text-label-caps text-on-surface-variant mb-3">AI CORRECTIONS</span>
+<ul class="flex flex-col gap-2">
+<li class="bg-error/5 border border-error/20 p-3 rounded flex gap-3 items-start">
+<span class="material-symbols-outlined text-error text-[18px] mt-0.5">priority_high</span>
+<div>
+<span class="block font-data-sm text-data-sm text-on-surface">Tuck elbow closer to torso.</span>
+<span class="text-xs text-on-surface-variant mt-1 block">Reduces drag coefficient by estimated 4%.</span>
+</div>
+</li>
+<li class="bg-primary/5 border border-primary/20 p-3 rounded flex gap-3 items-start">
+<span class="material-symbols-outlined text-primary text-[18px] mt-0.5">check_circle</span>
+<div>
+<span class="block font-data-sm text-data-sm text-on-surface">Stride length optimal.</span>
+</div>
+</li>
+</ul>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<!-- BottomNavBar (Mobile) -->
+<nav class="lg:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center h-20 pb-safe px-4 bg-surface-dim/90 backdrop-blur-lg font-label-caps text-label-caps rounded-t-full border-t border-primary/20 shadow-[0_-4px_20px_rgba(75,226,119,0.2)]">
+<a class="flex flex-col items-center justify-center text-on-surface-variant active:bg-primary/10 transition-colors duration-300" href="#">
+<span class="material-symbols-outlined mb-1">videocam</span>
+            Live
+        </a>
+<a class="flex flex-col items-center justify-center text-primary scale-110 duration-300" href="#">
+<span class="material-symbols-outlined mb-1" style="font-variation-settings: 'FILL' 1;">bar_chart</span>
+            Data
+        </a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant active:bg-primary/10 transition-colors duration-300" href="#">
+<span class="material-symbols-outlined mb-1">menu_book</span>
+            Library
+        </a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant active:bg-primary/10 transition-colors duration-300" href="#">
+<span class="material-symbols-outlined mb-1">person</span>
+            Profile
+        </a>
+</nav>
+</body></html>
