@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from app.core.config import Settings
-from push_up.auth_store import init_auth_db
-from push_up.exercise_registry import init_exercise_db
-from push_up.template_registry import init_template_db
+from app.exercises.push_up.auth_store import init_auth_db
+from app.exercises.push_up.exercise_registry import init_exercise_db
+from app.exercises.push_up.template_registry import init_template_db
 
 
 def initialize_runtime(settings: Settings) -> None:
@@ -11,4 +11,3 @@ def initialize_runtime(settings: Settings) -> None:
     init_auth_db()
     init_exercise_db()
     init_template_db()
-

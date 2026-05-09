@@ -7,7 +7,7 @@ from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile, st
 from app.core.config import get_settings
 from app.schemas.templates import TemplateCreateResponse, TemplateResponse
 from app.services.files import save_upload_file
-from push_up.template_registry import create_template, list_templates
+from app.exercises.push_up.template_registry import create_template, list_templates
 
 
 router = APIRouter()

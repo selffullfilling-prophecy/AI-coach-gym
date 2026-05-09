@@ -126,7 +126,7 @@ class AnalysisJobStore:
         settings = get_settings()
         try:
             if job.exercise == "pushup":
-                from push_up.analysis_service import analyze_pushup
+                from app.exercises.push_up.analysis_service import analyze_pushup
 
                 result = analyze_pushup(
                     job.source_video_path,
