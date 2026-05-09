@@ -6,9 +6,9 @@ from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
 class PoseEstimator:
-    def __init__(self, model_path=None):
+    def __init__(self, model_path=None, running_mode: str = "VIDEO"):
         module_dir = Path(__file__).resolve().parent
-        resolved_model_path = Path(model_path) if model_path else module_dir / "pose_landmarker.task"
+        resolved_model_path = Path(model_path) if model_path else module_dir / "pose_landmarker_full.task"
         if not resolved_model_path.is_absolute():
             resolved_model_path = module_dir / resolved_model_path
         resolved_model_path = resolved_model_path.resolve()
@@ -21,10 +21,18 @@ class PoseEstimator:
         with open(resolved_model_path, "rb") as f:
             model_bytes = f.read()
 
+        mode_map = {
+            "VIDEO": vision.RunningMode.VIDEO,
+            "IMAGE": vision.RunningMode.IMAGE,
+            "LIVE_STREAM": vision.RunningMode.LIVE_STREAM,
+        }
+        mp_running_mode = mode_map.get(running_mode.upper(), vision.RunningMode.VIDEO)
+        self._running_mode = running_mode.upper()
+
         base_options = python.BaseOptions(model_asset_buffer=model_bytes)
         options = vision.PoseLandmarkerOptions(
             base_options=base_options,
-            running_mode=vision.RunningMode.VIDEO,
+            running_mode=mp_running_mode,
             num_poses=1,
             min_pose_detection_confidence=0.5,
             min_pose_presence_confidence=0.5,
@@ -37,8 +45,21 @@ class PoseEstimator:
         self.landmarker.close()
 
     def get_landmarks(self, frame, timestamp_ms):
+        """Detect landmarks in VIDEO mode (requires monotonically increasing timestamps)."""
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame)
         result = self.landmarker.detect_for_video(mp_image, timestamp_ms)
+        if result.pose_landmarks:
+            return result.pose_landmarks[0]
+        return None
+
+    def get_landmarks_image(self, frame):
+        """Detect landmarks in IMAGE mode (stateless, no timestamp required).
+        
+        Use this for randomly-seeked frames where timestamp ordering cannot be
+        guaranteed (e.g. extracting snapshot frames from a video).
+        """
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame)
+        result = self.landmarker.detect(mp_image)
         if result.pose_landmarks:
             return result.pose_landmarks[0]
         return None

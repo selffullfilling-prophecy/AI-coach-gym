@@ -9,17 +9,19 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from llm_feedback import get_llm_feedback
-from video_processor import compare_angles, process_video
+from video_processor import compare_angles, get_video_metadata, process_video, recommend_target_frames
 
 
 APP_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = APP_DIR.parent
 TEMPLATE_VIDEO_PATH = PROJECT_DIR / "data" / "templates" / "video_vo_su.mp4"
-CACHE_VERSION = "v6"
+CACHE_VERSION = "v9"
 CACHE_DIR = APP_DIR / "cache" / CACHE_VERSION
 TEMPLATE_CACHE_DIR = CACHE_DIR / "template"
 TEMPLATE_CSV_PATH = TEMPLATE_CACHE_DIR / f"{TEMPLATE_VIDEO_PATH.stem}_pose.csv"
 TEMPLATE_FRAME_MAP_PATH = TEMPLATE_CACHE_DIR / f"{TEMPLATE_VIDEO_PATH.stem}_frames.npy"
+PRACTICE_MAX_ANALYSIS_FPS = 12.0
+MIN_PRACTICE_ANALYSIS_FRAMES = 240
 
 
 def setup_page():
@@ -113,13 +115,20 @@ def ensure_template_analysis():
         raise FileNotFoundError(f"Template video not found: {TEMPLATE_VIDEO_PATH}")
 
     TEMPLATE_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    metadata = get_video_metadata(str(TEMPLATE_VIDEO_PATH))
+    target_frames = recommend_target_frames(
+        metadata["frame_count"],
+        metadata["fps"],
+        max_analysis_fps=PRACTICE_MAX_ANALYSIS_FPS,
+        min_frames=MIN_PRACTICE_ANALYSIS_FRAMES,
+    )
 
     if not TEMPLATE_CSV_PATH.exists() or not TEMPLATE_FRAME_MAP_PATH.exists():
         process_video(
             str(TEMPLATE_VIDEO_PATH),
             output_video_path=None,
             output_csv_path=str(TEMPLATE_CSV_PATH),
-            target_frames=None,
+            target_frames=target_frames,
             output_frame_map_path=str(TEMPLATE_FRAME_MAP_PATH),
         )
 
@@ -142,8 +151,15 @@ def process_practice_video(practice_file, template_frame_count, progress_bar):
     video_bytes = practice_file.getvalue()
     video_path.write_bytes(video_bytes)
 
-    source_frame_count = get_video_frame_count(str(video_path))
-    target_frames = min(source_frame_count, template_frame_count)
+    metadata = get_video_metadata(str(video_path))
+    source_frame_count = int(metadata["frame_count"])
+    recommended_frames = recommend_target_frames(
+        source_frame_count,
+        metadata["fps"],
+        max_analysis_fps=PRACTICE_MAX_ANALYSIS_FPS,
+        min_frames=MIN_PRACTICE_ANALYSIS_FRAMES,
+    )
+    target_frames = min(source_frame_count, template_frame_count, recommended_frames)
 
     if target_frames <= 0:
         raise ValueError("Uploaded video does not contain readable frames.")
@@ -330,45 +346,34 @@ def display_overall_analysis(df_s_res, df_p_res, metrics):
     st.divider()
     st.header("Phan tich Khoanh khac theo Do lech Tong the")
     target_pct = st.slider(
-        "Muc do lech tong the muon kiem tra (%):",
-        5,
+        "Muc do lech muon xem (thap=giong, cao=khac biet nhat):",
+        0,
+        100,
         50,
-        5,
         key="overall_slider",
     )
 
     joint_cols = list(metrics.keys())
-    all_diffs = [
-        np.nan_to_num(
-            np.abs(df_s_res[column] - df_p_res[column]) / (df_s_res[column] + 1e-6),
-            nan=0.0,
-        )
+    all_diffs = np.array([
+        np.abs(df_s_res[column].values - df_p_res[column].values) / 180.0
         for column in joint_cols
-    ]
-    overall_errors = np.clip(np.mean(all_diffs, axis=0), 0, 1.0)
+    ])
+    overall_errors = np.clip(
+        np.nan_to_num(np.nanmean(all_diffs, axis=0), nan=0.0), 0, 1.0
+    )
 
+    percentile_pos = target_pct / 100.0
     indices = []
     for start, end in calculate_segments(len(overall_errors)):
         seg = overall_errors[start:end]
-        indices.append(start + np.argmin(np.abs(seg - target_pct / 100.0)))
-
-    best_p_indices = []
-    for idx in indices:
-        min_js = float("inf")
-        best_idx = idx
-        for candidate_idx in range(max(0, idx - 250), min(len(df_p_res), idx + 251)):
-            v_s = df_s_res[joint_cols].iloc[idx].values
-            v_p = df_p_res[joint_cols].iloc[candidate_idx].values
-            dist = np.mean(np.abs(v_s - v_p))
-            if dist < min_js:
-                min_js = dist
-                best_idx = candidate_idx
-        best_p_indices.append(best_idx)
+        sorted_order = np.argsort(seg)
+        pick = int(percentile_pos * (len(sorted_order) - 1))
+        indices.append(start + int(sorted_order[pick]))
 
     sample_frame_map = load_frame_map(st.session_state["sample_frame_map_path"])
     practice_frame_map = load_frame_map(st.session_state["practice_frame_map_path"])
     sample_source_indices = map_resampled_indices_to_source(indices, len(df_s_res), sample_frame_map)
-    practice_source_indices = map_resampled_indices_to_source(best_p_indices, len(df_p_res), practice_frame_map)
+    practice_source_indices = map_resampled_indices_to_source(indices, len(df_p_res), practice_frame_map)
 
     s_frames = get_multiple_frames(st.session_state["sample_video_path"], tuple(sample_source_indices))
     p_frames = get_multiple_frames(st.session_state["practice_video_path"], tuple(practice_source_indices))

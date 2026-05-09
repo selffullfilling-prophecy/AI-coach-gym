@@ -18,16 +18,12 @@ function momentErrorPct(moment: TaekwondoMomentResult) {
 
 export function TaekwondoResults({ result: initialResult, setFile, jobId }: TaekwondoResultsProps) {
   const [result, setResult] = useState<AnalysisResult>(initialResult);
-  const [targetPct, setTargetPct] = useState<number>(initialResult.target_pct || 25);
+  const [targetPct, setTargetPct] = useState<number>(initialResult.target_pct ?? 25);
   const [isLoadingMoments, setIsLoadingMoments] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handleSliderChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newPct = parseInt(e.target.value);
-    setTargetPct(newPct);
-  };
-
-  const handleSliderCommit = async () => {
+  const fetchMoments = useCallback(async (pct: number) => {
     if (!jobId) return;
     setIsLoadingMoments(true);
     setError(null);
@@ -35,21 +31,42 @@ export function TaekwondoResults({ result: initialResult, setFile, jobId }: Taek
       const res = await fetch(`/api/analyses/${jobId}/moments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target_pct: targetPct }),
+        body: JSON.stringify({ target_pct: pct }),
       });
-      if (!res.ok) throw new Error("Failed to load moments");
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Lỗi server: ${res.status}`);
+      }
       const data = await res.json();
       setResult((prev) => ({
         ...prev,
         moment_results: data.moment_results,
-        target_pct: targetPct,
+        target_pct: pct,
       }));
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to update moments.");
     } finally {
       setIsLoadingMoments(false);
     }
+  }, [jobId]);
+
+  const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newPct = parseInt(e.target.value);
+    setTargetPct(newPct);
+    // Debounce: wait 400 ms after the user stops dragging before fetching.
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => fetchMoments(newPct), 400);
   };
+
+  // Still keep commit handlers as a safety net for immediate fire on release.
+  const handleSliderCommit = () => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    fetchMoments(targetPct);
+  };
+
 
   return (
     <div className="flex flex-col gap-6">
@@ -134,6 +151,7 @@ export function TaekwondoResults({ result: initialResult, setFile, jobId }: Taek
             onChange={handleSliderChange}
             onMouseUp={handleSliderCommit}
             onTouchEnd={handleSliderCommit}
+            onKeyUp={handleSliderCommit}
             disabled={isLoadingMoments}
             className="w-full h-2 bg-surface-container rounded-lg appearance-none cursor-pointer accent-primary"
           />
@@ -143,7 +161,12 @@ export function TaekwondoResults({ result: initialResult, setFile, jobId }: Taek
               Đang tải lại các khoảnh khắc theo mức lệch mới...
             </span>
           )}
-          {error && <span className="text-xs text-error">{error}</span>}
+          {error && (
+            <span className="text-xs text-error flex items-center gap-1 mt-1">
+              <span className="material-symbols-outlined text-[14px]">error</span>
+              {error}
+            </span>
+          )}
         </div>
 
         <div className={`flex flex-col gap-5 transition-opacity duration-300 ${isLoadingMoments ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
