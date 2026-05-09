@@ -26,7 +26,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-## Chay App
+## Chay Giao Dien Reflex
 
 ```powershell
 reflex run
@@ -36,6 +36,38 @@ Mo frontend tai:
 
 ```text
 http://localhost:3000/
+```
+
+Day la giao dien chinh cua du an. Giao dien giu cau truc cu: co dang nhap,
+dang ky, phan quyen user/admin, trang bai tap, trang phan tich va trang admin.
+
+## Chay FastAPI Backend
+
+Backend FastAPI nam tai `app/api/main.py` va chi dong vai tro API/backend.
+Giao dien Reflex goi backend nay qua `AI_COACH_API_BASE_URL`.
+
+```powershell
+uvicorn app.api.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+Kiem tra API:
+
+```text
+GET http://127.0.0.1:8000/health
+GET http://127.0.0.1:8000/exercises
+GET http://127.0.0.1:8000/templates?exercise=pushup
+POST http://127.0.0.1:8000/analyses
+GET http://127.0.0.1:8000/analyses/{job_id}
+```
+
+`POST /analyses` nhan multipart form gom `file`, `exercise` (`pushup` hoac
+`taekwondo`), `template_id`, `save_artifacts`, `enable_vlm_feedback`. Ket qua
+tra ve `job_id`; frontend poll `GET /analyses/{job_id}` de lay status va result.
+
+Khi chay Reflex cung FastAPI, dat backend URL neu khac mac dinh:
+
+```env
+AI_COACH_API_BASE_URL=http://127.0.0.1:8000
 ```
 
 ## Tai Khoan Va Video Mau

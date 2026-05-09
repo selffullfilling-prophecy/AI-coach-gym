@@ -51,3 +51,5 @@ uploaded_files/
 analysis_artifacts/
 *.zip
 *.tar.gz
+
+.update.md
