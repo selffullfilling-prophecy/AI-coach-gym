@@ -1,9 +1,14 @@
-import { AnalysisResult } from "@/types/analysis";
+import { AnalysisResult, PushupMainError, PushupRepResult } from "@/types/analysis";
 
 type PushupResultsProps = {
   result: AnalysisResult;
   setFile: (file: File | null) => void;
 };
+
+function artifactSrc(path?: string) {
+  if (!path) return "";
+  return path.startsWith("http") ? path : `http://127.0.0.1:8000/uploads/${path}`;
+}
 
 export function PushupResults({ result, setFile }: PushupResultsProps) {
   return (
@@ -50,7 +55,7 @@ export function PushupResults({ result, setFile }: PushupResultsProps) {
         <h3 className="text-lg font-bold mb-4">Lỗi cần sửa trước</h3>
         {result.main_errors && result.main_errors.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {result.main_errors.map((err: any, idx: number) => (
+            {result.main_errors.map((err: PushupMainError, idx: number) => (
               <div key={idx} className="bg-surface-container/30 border border-white/5 rounded-xl p-5 flex flex-col gap-3">
                 <div className="flex justify-between items-start">
                   <h4 className="font-bold text-[15px]">{err.label || err.name}</h4>
@@ -92,7 +97,7 @@ export function PushupResults({ result, setFile }: PushupResultsProps) {
         <p className="text-sm text-on-surface-variant mb-4">Scan nhanh trạng thái của toàn bộ set.</p>
         <div className="flex gap-3 overflow-x-auto pb-4 custom-scrollbar">
           {result.rep_results &&
-            result.rep_results.map((rep: any, idx: number) => (
+            result.rep_results.map((rep: PushupRepResult, idx: number) => (
               <div key={idx} className="min-w-[140px] bg-surface-container/30 border border-white/5 rounded-xl p-4 flex flex-col gap-1.5 shrink-0">
                 <span className="text-xs font-bold text-on-surface-variant">Rep {rep.rep_num}</span>
                 <span className="text-xl font-bold text-primary">{Math.round(rep.score_pct)}%</span>
@@ -119,7 +124,7 @@ export function PushupResults({ result, setFile }: PushupResultsProps) {
       <div className="flex flex-col gap-4">
         <h3 className="text-lg font-bold">Chi tiết từng rep</h3>
         {result.rep_results &&
-          result.rep_results.map((rep: any, idx: number) => (
+          result.rep_results.map((rep: PushupRepResult, idx: number) => (
             <div key={idx} className="glass-panel p-6 rounded-xl border border-white/10 flex flex-col gap-5">
               <div className="flex justify-between items-center flex-wrap gap-2">
                 <div className="flex items-center gap-3">
@@ -150,11 +155,7 @@ export function PushupResults({ result, setFile }: PushupResultsProps) {
                     <span className="font-bold text-sm">Video của bạn</span>
                     <div className="aspect-[4/3] bg-surface-container rounded-xl overflow-hidden border border-white/5 relative">
                       <img
-                        src={
-                          rep.student_frame_path.startsWith("http")
-                            ? rep.student_frame_path
-                            : `http://127.0.0.1:8000/uploads/${rep.student_frame_path}`
-                        }
+                        src={artifactSrc(rep.student_frame_path)}
                         className="w-full h-full object-contain"
                         alt={`Rep ${rep.rep_num} student`}
                       />
@@ -164,11 +165,7 @@ export function PushupResults({ result, setFile }: PushupResultsProps) {
                     <span className="font-bold text-sm">Mẫu chuẩn</span>
                     <div className="aspect-[4/3] bg-surface-container rounded-xl overflow-hidden border border-white/5 relative">
                       <img
-                        src={
-                          rep.expert_frame_path.startsWith("http")
-                            ? rep.expert_frame_path
-                            : `http://127.0.0.1:8000/uploads/${rep.expert_frame_path}`
-                        }
+                        src={artifactSrc(rep.expert_frame_path)}
                         className="w-full h-full object-contain"
                         alt={`Rep ${rep.rep_num} expert`}
                       />

@@ -51,9 +51,9 @@
   --color-on-tertiary-fixed: #191c1e;
   --color-on-tertiary-fixed-variant: #444749;
 
-  --font-display: var(--font-anybody), ui-sans-serif, system-ui, sans-serif;
-  --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-data: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-display: Arial, ui-sans-serif, system-ui, sans-serif;
+  --font-body: Arial, ui-sans-serif, system-ui, sans-serif;
+  --font-data: Consolas, ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
 
   /* Typography */
   --text-display-lg: 48px;

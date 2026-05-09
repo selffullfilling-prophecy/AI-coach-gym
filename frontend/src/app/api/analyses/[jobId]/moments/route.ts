@@ -2,10 +2,10 @@ import { NextResponse } from "next/server";
 
 export async function POST(
   request: Request,
-  { params }: { params: { jobId: string } }
+  { params }: { params: Promise<{ jobId: string }> }
 ) {
   try {
-    const { jobId } = params;
+    const { jobId } = await params;
     const body = await request.json();
 
     const backendUrl = process.env.AI_COACH_API_BASE_URL || "http://127.0.0.1:8000";
@@ -27,7 +27,7 @@ export async function POST(
 
     const data = await backendRes.json();
     return NextResponse.json(data);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Moments API proxy error:", error);
     return NextResponse.json(
       { error: "Internal server error connecting to backend" },

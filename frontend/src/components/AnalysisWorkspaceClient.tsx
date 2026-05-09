@@ -8,8 +8,11 @@ import { VideoSetup } from "@/components/workspace/VideoSetup";
 import { ProcessingState } from "@/components/workspace/ProcessingState";
 import { PushupResults } from "@/components/pushup/PushupResults";
 import { TaekwondoResults } from "@/components/taekwondo/TaekwondoResults";
+import { useAuth } from "@/components/auth/AuthProvider";
+import Link from "next/link";
 
 export default function AnalysisWorkspaceClient({ exerciseType }: { exerciseType: "pushup" | "taekwondo" }) {
+  const { isAuthenticated, isReady } = useAuth();
   const [file, setFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -68,19 +71,57 @@ export default function AnalysisWorkspaceClient({ exerciseType }: { exerciseType
             clearInterval(pollInterval);
             throw new Error(pollData.error || "Analysis failed on backend.");
           }
-        } catch (err: any) {
+        } catch (err: unknown) {
           clearInterval(pollInterval);
           setIsProcessing(false);
-          setError(err.message || "An error occurred during polling.");
+          setError(err instanceof Error ? err.message : "An error occurred during polling.");
         }
       }, 1000);
 
-    } catch (err: any) {
+    } catch (err: unknown) {
       setIsUploading(false);
       setIsProcessing(false);
-      setError(err.message || "An error occurred.");
+      setError(err instanceof Error ? err.message : "An error occurred.");
     }
   }, [file, exerciseType]);
+
+  if (!isReady) {
+    return (
+      <div className="flex-1 pt-24 lg:pl-[calc(16rem+40px)] px-margin-mobile md:px-margin-desktop pb-28 w-full text-on-surface">
+        <SideNavBar />
+        <TopNavBar />
+        <div className="rounded-xl border border-white/10 bg-surface-container-low p-8 text-on-surface-variant">
+          Loading session...
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="flex-1 pt-24 lg:pl-[calc(16rem+40px)] px-margin-mobile md:px-margin-desktop pb-28 w-full text-on-surface">
+        <SideNavBar />
+        <TopNavBar />
+        <section className="max-w-3xl rounded-xl border border-white/10 bg-surface-container-low p-8">
+          <span className="font-data text-label-caps text-secondary">AUTH REQUIRED</span>
+          <h1 className="mt-3 font-display text-headline-lg-mobile md:text-headline-lg text-on-surface">
+            Đăng nhập để sử dụng phân tích video
+          </h1>
+          <p className="mt-3 text-on-surface-variant">
+            Workspace phân tích cần tài khoản để quản lý phiên xử lý, phân quyền user/admin và chuẩn bị lưu lịch sử bài tập.
+          </p>
+          <div className="mt-6 flex flex-col sm:flex-row gap-3">
+            <Link href="/login" className="rounded bg-primary px-5 py-3 text-center font-data text-label-caps text-on-primary hover:bg-primary-fixed">
+              LOGIN
+            </Link>
+            <Link href="/register" className="rounded border border-white/10 px-5 py-3 text-center font-data text-label-caps text-on-surface-variant hover:border-secondary hover:text-secondary">
+              REGISTER
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 pt-24 lg:pl-[calc(16rem+40px)] px-margin-mobile md:px-margin-desktop pb-28 lg:pb-margin-desktop w-full max-w-[1920px] mx-auto text-on-surface">

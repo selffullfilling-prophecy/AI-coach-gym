@@ -28,6 +28,7 @@ export default function AnalysisCatalogPage() {
             <span className="font-data text-label-caps opacity-50">CMD+K</span>
           </div>
           <div className="flex gap-4 text-on-surface-variant">
+            <Link href="/login" className="font-data text-label-caps hover:text-primary transition-colors">LOGIN</Link>
             <button className="hover:text-primary transition-colors"><span className="material-symbols-outlined">settings</span></button>
             <button className="hover:text-primary transition-colors"><span className="material-symbols-outlined">notifications</span></button>
           </div>

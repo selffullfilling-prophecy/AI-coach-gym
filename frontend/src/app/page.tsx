@@ -22,6 +22,8 @@ export default function Home() {
             <span className="font-data text-label-caps opacity-50">CMD+K</span>
           </div>
           <Link href="/analysis" className="bg-primary text-on-primary font-data text-label-caps px-6 py-3 rounded hover:bg-primary-fixed transition-colors">START DRILL</Link>
+          <Link href="/login" className="font-data text-label-caps text-on-surface-variant hover:text-primary transition-colors">LOGIN</Link>
+          <Link href="/register" className="hidden sm:inline-flex border border-white/10 text-on-surface-variant font-data text-label-caps px-4 py-3 rounded hover:border-primary hover:text-primary transition-colors">REGISTER</Link>
           <div className="flex gap-4 text-on-surface-variant">
             <button className="hover:text-primary transition-colors"><span className="material-symbols-outlined">settings</span></button>
             <button className="hover:text-primary transition-colors"><span className="material-symbols-outlined">notifications</span></button>
@@ -150,9 +152,9 @@ export default function Home() {
           <div className="max-w-7xl mx-auto relative z-10 flex flex-col md:flex-row items-center gap-16">
             <div className="flex-1 space-y-6">
               <span className="font-data text-label-caps text-secondary">ELITE VALIDATION</span>
-              <h2 className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface">"The HUD changes everything."</h2>
+              <h2 className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface">&quot;The HUD changes everything.&quot;</h2>
               <p className="font-body text-body-md text-on-surface-variant text-lg">
-                "I've trained with national squads, but AICoaching sees things my coaches missed. The real-time skeletal overlay feels like a literal cheat code for biomechanics."
+                &quot;I&apos;ve trained with national squads, but AICoaching sees things my coaches missed. The real-time skeletal overlay feels like a literal cheat code for biomechanics.&quot;
               </p>
               <div className="flex items-center gap-4 pt-4">
                 <div className="w-14 h-14 rounded-lg bg-surface-container border border-white/10 overflow-hidden relative">
