@@ -1,11 +1,20 @@
 import { useState } from "react";
-import { AnalysisResult } from "@/types/analysis";
+import { AnalysisResult, TaekwondoMomentResult } from "@/types/analysis";
 
 type TaekwondoResultsProps = {
   result: AnalysisResult;
   setFile: (file: File | null) => void;
   jobId: string | null;
 };
+
+function artifactSrc(path?: string) {
+  if (!path) return "";
+  return path.startsWith("http") ? path : `http://127.0.0.1:8000/uploads/${path}`;
+}
+
+function momentErrorPct(moment: TaekwondoMomentResult) {
+  return Math.round(moment.overall_error_pct ?? (moment.distance ?? 0) * 100);
+}
 
 export function TaekwondoResults({ result: initialResult, setFile, jobId }: TaekwondoResultsProps) {
   const [result, setResult] = useState<AnalysisResult>(initialResult);
@@ -35,8 +44,8 @@ export function TaekwondoResults({ result: initialResult, setFile, jobId }: Taek
         moment_results: data.moment_results,
         target_pct: targetPct,
       }));
-    } catch (err: any) {
-      setError(err.message || "Failed to update moments.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Failed to update moments.");
     } finally {
       setIsLoadingMoments(false);
     }
@@ -139,12 +148,12 @@ export function TaekwondoResults({ result: initialResult, setFile, jobId }: Taek
 
         <div className={`flex flex-col gap-5 transition-opacity duration-300 ${isLoadingMoments ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
           {result.moment_results &&
-            result.moment_results.map((moment: any, idx: number) => (
+            result.moment_results.map((moment: TaekwondoMomentResult, idx: number) => (
               <div key={idx} className="bg-surface-container/30 border border-white/5 rounded-xl p-5 flex flex-col gap-4">
                 <div className="flex justify-between items-center flex-wrap gap-2">
                   <h4 className="font-bold text-[16px]">{moment.label || moment.description}</h4>
                   <span className="bg-warning/20 text-warning px-2.5 py-1 rounded-md text-xs font-bold uppercase">
-                    Lệch {Math.round(moment.overall_error_pct || moment.distance * 100 || 0)}%
+                    Lệch {momentErrorPct(moment)}%
                   </span>
                 </div>
                 <span className="text-xs text-on-surface-variant font-mono">
@@ -156,11 +165,7 @@ export function TaekwondoResults({ result: initialResult, setFile, jobId }: Taek
                     <span className="font-bold text-sm">Mẫu (frame gốc {moment.sample_source_frame})</span>
                     <div className="aspect-[4/3] bg-surface-container rounded-xl overflow-hidden border border-white/5 relative">
                       <img
-                        src={
-                          (moment.sample_frame_path || "").startsWith("http")
-                            ? moment.sample_frame_path
-                            : `http://127.0.0.1:8000/uploads/${moment.sample_frame_path}`
-                        }
+                        src={artifactSrc(moment.sample_frame_path)}
                         className="w-full h-full object-contain"
                         alt="Sample frame"
                       />
@@ -170,11 +175,7 @@ export function TaekwondoResults({ result: initialResult, setFile, jobId }: Taek
                     <span className="font-bold text-sm">Thực hiện (frame gốc {moment.practice_source_frame})</span>
                     <div className="aspect-[4/3] bg-surface-container rounded-xl overflow-hidden border border-white/5 relative">
                       <img
-                        src={
-                          (moment.practice_frame_path || "").startsWith("http")
-                            ? moment.practice_frame_path
-                            : `http://127.0.0.1:8000/uploads/${moment.practice_frame_path}`
-                        }
+                        src={artifactSrc(moment.practice_frame_path)}
                         className="w-full h-full object-contain"
                         alt="Practice frame"
                       />

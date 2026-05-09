@@ -28,6 +28,8 @@ class Settings:
     upload_dir: Path
     upload_url_prefix: str
     cors_origins: list[str]
+    auth_secret_key: str
+    google_client_id: str
 
 
 @lru_cache(maxsize=1)
@@ -51,4 +53,6 @@ def get_settings() -> Settings:
             "AI_COACH_CORS_ORIGINS",
             "http://localhost:3000,http://127.0.0.1:3000",
         ),
+        auth_secret_key=os.getenv("AI_COACH_AUTH_SECRET_KEY", "dev-only-change-me"),
+        google_client_id=os.getenv("GOOGLE_CLIENT_ID", "").strip(),
     )

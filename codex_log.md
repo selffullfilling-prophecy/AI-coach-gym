@@ -514,3 +514,75 @@ Ngay: 2026-05-09
 - Kiem tra compatibility wrapper: `push_up.exercise_registry` va `app.exercises.push_up.exercise_registry` tro cung mot module.
 - Kiem tra FastAPI: `/health` tra 200, `/exercises` tra 200.
 - Kiem tra Reflex import: in ra `App`.
+
+## Them auth cho frontend moi va Google login
+
+Ngay: 2026-05-09
+
+### Ly do
+
+- User quyet dinh dung frontend moi trong `frontend/`, khong dung `reflex_frontend` nua.
+- Frontend moi chua co dang nhap/dang ky trong khi backend da co API auth co ban.
+- User muon them dang nhap Google va muon chuan bi huong nang cap database sang Firebase/Supabase.
+
+### Thay doi backend
+
+- Cap nhat `app/api/routes/auth.py`:
+  - `/auth/login` tra session gom `user`, `access_token`, `token_type`.
+  - `/auth/register` tra session sau khi tao user.
+  - Them `/auth/google` de verify Google ID credential bang `google-auth`.
+- Them `app/core/security.py` de tao/verify HMAC signed access token noi bo.
+- Cap nhat `app/core/config.py` them:
+  - `AI_COACH_AUTH_SECRET_KEY`
+  - `GOOGLE_CLIENT_ID`
+- Cap nhat `app/schemas/auth.py` them response session va Google auth payload.
+- Cap nhat `app/exercises/push_up/auth_store.py`:
+  - Migration runtime cho cac cot `email`, `display_name`, `avatar_url`, `auth_provider`, `google_sub`, `updated_at`.
+  - Them flow tao/link user Google.
+  - Giu login password hien co.
+- Them dependency `google-auth` vao `requirements.txt`.
+- Cap nhat `.env.example` voi Google Client ID va auth secret.
+
+### Thay doi frontend
+
+- Them auth provider:
+  - `frontend/src/components/auth/AuthProvider.tsx`
+- Them form auth:
+  - `frontend/src/components/auth/AuthForm.tsx`
+  - `frontend/src/components/auth/GoogleSignInButton.tsx`
+- Them pages:
+  - `frontend/src/app/login/page.tsx`
+  - `frontend/src/app/register/page.tsx`
+- Them Next.js proxy routes:
+  - `frontend/src/app/api/auth/login/route.ts`
+  - `frontend/src/app/api/auth/register/route.ts`
+  - `frontend/src/app/api/auth/google/route.ts`
+- Cap nhat `frontend/src/app/layout.tsx` de wrap app bang `AuthProvider`.
+- Cap nhat `TopNavBar` va `SideNavBar` de hien user/logout hoac login/register.
+- Cap nhat `AnalysisWorkspaceClient` de chan workspace phan tich video khi chua dang nhap.
+- Cap nhat route handler `[jobId]/moments` theo kieu `params: Promise<...>` cua Next 16.
+- Go `next/font/google` khoi layout de build khong phu thuoc network tai font Google.
+- Sua mot so type `any` trong result components de lint khong con error.
+
+### Tai lieu
+
+- Tao `AUTH_FRONTEND_DATABASE.md`:
+  - Mo ta auth backend/frontend.
+  - Huong dan cau hinh Google login.
+  - Phan tich SQLite hien tai.
+  - Khuyen nghi Supabase cho giai doan scale database/auth.
+- Cap nhat `README.md`:
+  - Frontend chinh la `frontend/`.
+  - `reflex_frontend/` la giao dien cu.
+  - Them cach chay backend/frontend va bien moi truong auth.
+
+### Kiem tra
+
+- `python -m compileall app tests\test_fastapi_backend.py tests\test_exercise_registry.py`: OK.
+- `python -m unittest tests.test_fastapi_backend tests.test_exercise_registry`: 8 tests OK.
+- `python -m pytest tests\test_fastapi_backend.py tests\test_exercise_registry.py`: 8 passed.
+- Test nhanh `/auth/register` va `/auth/login`: tra `user`, `access_token`, `token_type`.
+- `npm install` trong `frontend/`: thanh cong.
+- `python -m pip install google-auth>=2.29.0`: thanh cong.
+- `npm run build` trong `frontend/`: thanh cong.
+- `npm run lint` trong `frontend/`: 0 errors, con warning ve Material Symbols link va `<img>` artifact previews.

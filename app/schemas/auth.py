@@ -10,9 +10,23 @@ class AuthRequest(BaseModel):
 
 class UserCreateRequest(AuthRequest):
     role: str = "user"
+    email: str = ""
+
+
+class GoogleAuthRequest(BaseModel):
+    credential: str = Field(min_length=1)
 
 
 class UserResponse(BaseModel):
     username: str
     role: str
+    email: str = ""
+    display_name: str = ""
+    avatar_url: str = ""
+    auth_provider: str = "password"
 
+
+class AuthSessionResponse(BaseModel):
+    user: UserResponse
+    access_token: str
+    token_type: str = "bearer"

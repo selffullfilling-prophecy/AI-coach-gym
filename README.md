@@ -1,6 +1,6 @@
-# AI Coach - Push-up Video Analysis
+# AI Coach - Video Analysis
 
-Ung dung Reflex phan tich bai tap hit dat tu video. He thong dung MediaPipe Pose de trich xuat landmark, rule engine de phat hien loi ky thuat, DTW de so sanh voi video mau, va tuy chon NVIDIA VLM de sinh feedback chu bang tieng Viet.
+Ung dung AI Coach phan tich bai tap tu video. Backend dung FastAPI, MediaPipe Pose, rule engine va DTW de phan tich push-up/taekwondo. Frontend chinh hien nam trong `frontend/` va duoc xay bang Next.js.
 
 ## Tinh Nang
 
@@ -15,7 +15,8 @@ Ung dung Reflex phan tich bai tap hit dat tu video. He thong dung MediaPipe Pose
   - Nho mong qua cao.
 - Ve arrow vao vi tri loi dua tren landmark deterministic.
 - Hien thi feedback rule-based va optional feedback tu VLM.
-- Phan quyen SQLite: user phan tich video, admin them video mau.
+- Phan quyen SQLite: user phan tich video, admin them bai tap/video mau.
+- Frontend moi co dang nhap, dang ky va dang nhap Google.
 - Batch test tat ca video trong `data/tests` va xuat file JSON tong hop.
 
 ## Cai Dat
@@ -26,28 +27,10 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-## Chay Giao Dien Reflex
-
-```powershell
-reflex run
-```
-
-Mo frontend tai:
-
-```text
-http://localhost:3000/
-```
-
-Day la giao dien chinh cua du an. Giao dien giu cau truc cu: co dang nhap,
-dang ky, phan quyen user/admin, trang bai tap, trang phan tich va trang admin.
-
 ## Chay FastAPI Backend
 
-Backend FastAPI nam tai `app/api/main.py` va chi dong vai tro API/backend.
-Giao dien Reflex goi backend nay qua `AI_COACH_API_BASE_URL`.
-
 ```powershell
-uvicorn app.api.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.api.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
 Kiem tra API:
@@ -56,19 +39,43 @@ Kiem tra API:
 GET http://127.0.0.1:8000/health
 GET http://127.0.0.1:8000/exercises
 GET http://127.0.0.1:8000/templates?exercise=pushup
+POST http://127.0.0.1:8000/auth/login
+POST http://127.0.0.1:8000/auth/register
+POST http://127.0.0.1:8000/auth/google
 POST http://127.0.0.1:8000/analyses
 GET http://127.0.0.1:8000/analyses/{job_id}
+```
+
+## Chay Frontend Moi
+
+Frontend chinh nam trong folder `frontend/`:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Mo frontend tai:
+
+```text
+http://localhost:3000/
+http://localhost:3000/login
+http://localhost:3000/register
+http://localhost:3000/analysis
 ```
 
 `POST /analyses` nhan multipart form gom `file`, `exercise` (`pushup` hoac
 `taekwondo`), `template_id`, `save_artifacts`, `enable_vlm_feedback`. Ket qua
 tra ve `job_id`; frontend poll `GET /analyses/{job_id}` de lay status va result.
 
-Khi chay Reflex cung FastAPI, dat backend URL neu khac mac dinh:
+Khi chay frontend cung FastAPI, dat backend URL neu khac mac dinh:
 
 ```env
 AI_COACH_API_BASE_URL=http://127.0.0.1:8000
 ```
+
+`reflex_frontend/` la giao dien cu va khong con la huong chinh cua du an.
 
 ## Tai Khoan Va Video Mau
 
@@ -78,6 +85,9 @@ trong `.env` truoc lan chay dau tien:
 ```env
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=change-this-password
+AI_COACH_AUTH_SECRET_KEY=change-this-long-random-secret
+GOOGLE_CLIENT_ID=your-google-oauth-client-id.apps.googleusercontent.com
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=your-google-oauth-client-id.apps.googleusercontent.com
 ```
 
 User co the upload video cua minh va chay phan tich. Chi admin thay trang
@@ -117,4 +127,6 @@ python scripts\run_pushup_eval_tests.py --save-artifacts --enable-vlm
 
 ## Tai Lieu
 
-Xem `docs/README.md` de doc map va giai thich chi tiet luong hoat dong hien tai.
+- `BACKEND_ARCHITECTURE.md`: cach backend FastAPI hoat dong va huong dua core bai tap vao `app/exercises/`.
+- `AUTH_FRONTEND_DATABASE.md`: frontend auth, Google login, SQLite hien tai va huong nang cap Supabase/Firebase.
+- `update.md`: cac de xuat nang cap source cho gon va de scale hon.
