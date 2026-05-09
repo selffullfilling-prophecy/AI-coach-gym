@@ -1151,12 +1151,76 @@ def action_bar_text():
     )
 
 
+def analysis_progress_hero() -> rx.Component:
+    return rx.box(
+        rx.vstack(
+            rx.hstack(
+                rx.vstack(
+                    rx.text(
+                        AnalysisState.progress_label,
+                        color=COLORS["text"],
+                        font_weight="900",
+                        font_size=["1rem", "1.08rem"],
+                        line_height="1.35",
+                    ),
+                    rx.text(
+                        "AI Coach đang phân tích chuyển động vai, hông và tay của bạn.",
+                        color=COLORS["muted"],
+                        font_size="0.92rem",
+                        line_height="1.45",
+                    ),
+                    spacing="1",
+                    align="start",
+                ),
+                rx.spacer(),
+                rx.box(
+                    rx.text(
+                        AnalysisState.progress_value,
+                        "%",
+                        font_weight="900",
+                        font_size=["1.12rem", "1.35rem"],
+                        color=COLORS["blue"],
+                        line_height="1",
+                    ),
+                    background=COLORS["blue_soft"],
+                    border=f"1px solid {COLORS['blue']}",
+                    border_radius="999px",
+                    padding=["7px 12px", "8px 14px"],
+                    flex_shrink="0",
+                ),
+                width="100%",
+                align="center",
+                wrap="wrap",
+                gap="10px",
+            ),
+            rx.box(
+                rx.progress(
+                    value=AnalysisState.progress_value,
+                    width="100%",
+                    height=["18px", "22px"],
+                    border_radius="999px",
+                    color_scheme="blue",
+                ),
+                padding=["6px", "8px"],
+                border_radius="999px",
+                background="linear-gradient(180deg, #EFF6FF, #DBEAFE)",
+                border="1px solid #BFDBFE",
+                box_shadow="0 20px 50px rgba(37, 99, 235, 0.26)",
+                width="100%",
+            ),
+            spacing="4",
+            width="100%",
+            align="start",
+        ),
+        width="100%",
+    )
+
+
 def loading_steps_card() -> rx.Component:
     return card(
         rx.vstack(
             rx.hstack(icon_box("activity", "blue"), rx.text("Đang phân tích video", font_weight="900", font_size="1.12rem"), spacing="3", align="center"),
-            rx.text(AnalysisState.progress_label, color=COLORS["muted"], font_size="0.95rem"),
-            rx.progress(value=AnalysisState.progress_value, width="100%"),
+            analysis_progress_hero(),
             rx.grid(
                 loading_step("Kiểm tra video", 10, 0),
                 loading_step("Nhận diện tư thế", 30, 10),
