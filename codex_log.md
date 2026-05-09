@@ -474,6 +474,33 @@ Ngay: 2026-05-09
 
 ### Kiem tra
 
+- `python -m compileall app tests\test_fastapi_backend.py tests\test_exercise_registry.py`: OK.
+- `python -m pytest tests\test_fastapi_backend.py tests\test_exercise_registry.py`: 8 passed.
+- `npm run build` trong `frontend/`: thanh cong, co route moi `/auth/google/callback` va `/api/auth/google/access-token`.
+- `npm run lint` trong `frontend/`: 0 errors, con cac warning cu ve font link va artifact `<img>`.
+
+## Lam Google fallback button hoat dong ro rang hon
+
+Ngay: 2026-05-10
+
+### Ly do
+
+- User bao nut da hien `CONTINUE WITH GOOGLE` nhung bam khong co phan hoi.
+- Kha nang loi nam o fallback click path khi Google GIS script chua load, hoac browser khong ho tro/chan API sinh state.
+
+### Thay doi
+
+- Cap nhat `frontend/src/components/auth/GoogleSignInButton.tsx`:
+  - Khong phu thuoc duy nhat vao `crypto.randomUUID`; co fallback state tu timestamp/random.
+  - Bat loi khi tao redirect URL va hien loi tren UI.
+  - Khi click fallback button, hien trang thai `OPENING GOOGLE...`.
+  - Them link fallback rieng: "Google script không tải được. Bấm vào đây..." de mo Google redirect.
+
+### Kiem tra
+
+- `npm run build` trong `frontend/`: thanh cong.
+- `npm run lint` trong `frontend/`: 0 errors, con warning cu ve font link va artifact `<img>`.
+
 - `python -m compileall app\api\main.py`: OK.
 - Chay tu `app/api` bang `python -c "import runpy; d=runpy.run_path('main.py', run_name='not_main'); print(type(d['app']).__name__)"`: in ra `FastAPI`.
 
@@ -586,3 +613,56 @@ Ngay: 2026-05-09
 - `python -m pip install google-auth>=2.29.0`: thanh cong.
 - `npm run build` trong `frontend/`: thanh cong.
 - `npm run lint` trong `frontend/`: 0 errors, con warning ve Material Symbols link va `<img>` artifact previews.
+
+## Sua Google button bi khoang trong
+
+Ngay: 2026-05-10
+
+### Ly do
+
+- User chay thu login page va thay Google button khong bao thieu cau hinh nhung cung khong hien button.
+- Nguyen nhan kha nang cao: Google Identity Services script/co che render iframe khong chen button vao container, lam UI chi con khoang trong sau dong `OR`.
+
+### Thay doi
+
+- Cap nhat `frontend/src/components/auth/GoogleSignInButton.tsx`:
+  - Theo doi trang thai Google script da san sang hay chua.
+  - Kiem tra Google-rendered button co duoc chen vao container hay khong.
+  - Them fallback button `CONTINUE WITH GOOGLE` luon hien thi neu Google-rendered button khong render.
+  - Fallback button goi `google.accounts.id.prompt()` va hien ly do neu Google prompt khong hien thi duoc.
+
+### Kiem tra
+
+- `npm run build` trong `frontend/`: thanh cong.
+- `npm run lint` trong `frontend/`: 0 errors, con cac warning cu ve font link va artifact `<img>`.
+
+## Them fallback cho Google login khi GIS script khong load
+
+Ngay: 2026-05-10
+
+### Ly do
+
+- User gui screenshot cho thay nut Google dung o trang thai `LOADING GOOGLE...`.
+- Dieu nay cho thay browser chua load duoc `https://accounts.google.com/gsi/client`, nen `window.google` khong ton tai va nut fallback cu bi disabled.
+
+### Thay doi
+
+- Cap nhat backend `app/api/routes/auth.py`:
+  - Them `/auth/google/access-token`.
+  - Endpoint nay nhan Google access token, kiem tra tokeninfo/userinfo, verify audience/email, roi tao/link user Google.
+- Cap nhat `app/schemas/auth.py` them `GoogleAccessTokenRequest`.
+- Cap nhat frontend:
+  - `GoogleSignInButton.tsx` khong con bi ket loading.
+  - Neu GIS script load duoc, tiep tuc dung Google button/One Tap.
+  - Neu GIS script khong load, nut se chuyen sang OAuth redirect flow.
+  - Them `/auth/google/callback` de nhan access token tu Google redirect.
+  - Them `/api/auth/google/access-token` proxy route.
+  - AuthProvider co them `loginWithGoogleAccessToken`.
+- Cap nhat `AUTH_FRONTEND_DATABASE.md`:
+  - Huong dan them redirect URI `http://localhost:3000/auth/google/callback`.
+
+### Luu y
+
+- De fallback redirect hoat dong, Google OAuth client can co Authorized redirect URI:
+  - `http://localhost:3000/auth/google/callback`
+  - `http://127.0.0.1:3000/auth/google/callback`

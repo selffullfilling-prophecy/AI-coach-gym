@@ -11,6 +11,7 @@ type AuthContextValue = {
   login: (payload: AuthPayload) => Promise<void>;
   register: (payload: AuthPayload) => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<void>;
+  loginWithGoogleAccessToken: (accessToken: string) => Promise<void>;
   logout: () => void;
 };
 
@@ -73,6 +74,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [requestSession],
   );
 
+  const loginWithGoogleAccessToken = useCallback(
+    (accessToken: string) => requestSession("/api/auth/google/access-token", { access_token: accessToken }),
+    [requestSession],
+  );
+
   const logout = useCallback(() => {
     setSession(null);
     window.localStorage.removeItem(STORAGE_KEY);
@@ -87,9 +93,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login,
       register,
       loginWithGoogle,
+      loginWithGoogleAccessToken,
       logout,
     }),
-    [isReady, login, loginWithGoogle, logout, register, session],
+    [isReady, login, loginWithGoogle, loginWithGoogleAccessToken, logout, register, session],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

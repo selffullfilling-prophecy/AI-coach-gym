@@ -71,7 +71,7 @@ localStorage["aicoaching.auth.session"]
 
 ## Luong Google Login
 
-Frontend dung Google Identity Services script:
+Frontend uu tien dung Google Identity Services script:
 
 ```text
 https://accounts.google.com/gsi/client
@@ -97,6 +97,32 @@ Backend xac thuc credential bang `google-auth`, kiem tra:
 
 Neu hop le, backend tao user moi hoac link voi user da co cung email.
 
+Neu browser/mang/extension chan Google Identity Services script, nut Google se dung fallback OAuth redirect:
+
+```text
+GET https://accounts.google.com/o/oauth2/v2/auth
+```
+
+Google redirect ve frontend:
+
+```text
+http://localhost:3000/auth/google/callback
+```
+
+Frontend lay `access_token` trong URL fragment va gui ve:
+
+```text
+POST /api/auth/google/access-token
+```
+
+Next.js proxy tiep tuc forward sang:
+
+```text
+POST /auth/google/access-token
+```
+
+Backend goi Google tokeninfo/userinfo de kiem tra token va tao/link user.
+
 ## Bien Moi Truong Can Cau Hinh
 
 File `.env.example` da bo sung:
@@ -119,7 +145,14 @@ http://localhost:3000
 http://127.0.0.1:3000
 ```
 
-Neu deploy production thi them domain production cua frontend.
+Them Authorized redirect URIs cho fallback redirect:
+
+```text
+http://localhost:3000/auth/google/callback
+http://127.0.0.1:3000/auth/google/callback
+```
+
+Neu deploy production thi them domain production cua frontend, ca origin va callback URI.
 
 ## Database Hien Tai
 
@@ -299,4 +332,5 @@ http://localhost:3000/analysis
 - `AI_COACH_AUTH_SECRET_KEY` phai la chuoi random dai khi deploy.
 - Khong commit real Google client secret vao Git.
 - Google Identity Services chi can OAuth Client ID tren frontend, khong can client secret cho luong ID token.
+- Fallback OAuth redirect hien dung access token frontend va backend kiem tra tokeninfo/userinfo; day la phuong an dev/local de tranh loi GIS script bi chan.
 - Token hien tai la HMAC signed token noi bo, du cho dev. Khi len Supabase/Firebase Auth, nen verify JWT cua provider thay vi tu quan ly token.

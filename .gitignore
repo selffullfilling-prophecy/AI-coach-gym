@@ -6,7 +6,7 @@ assets/external/
 .venv/
 venv/
 ENV/
-
+frontend\.env.local
 # --- Python & Byte-compiled files ---
 __pycache__/
 **/__pycache__/

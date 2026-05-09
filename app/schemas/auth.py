@@ -17,6 +17,10 @@ class GoogleAuthRequest(BaseModel):
     credential: str = Field(min_length=1)
 
 
+class GoogleAccessTokenRequest(BaseModel):
+    access_token: str = Field(min_length=1)
+
+
 class UserResponse(BaseModel):
     username: str
     role: str
