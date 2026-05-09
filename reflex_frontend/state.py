@@ -8,11 +8,6 @@ import uuid
 
 import reflex as rx
 
-from push_up.analysis_service import (
-    analyze_pushup,
-    prepare_template_cache,
-    template_cache_exists,
-)
 from push_up.auth_store import authenticate, create_user, init_auth_db
 from push_up.exercise_registry import create_exercise, init_exercise_db, list_exercises
 from push_up.template_registry import (
@@ -21,18 +16,20 @@ from push_up.template_registry import (
     list_templates,
     template_public_url,
 )
-from taekwondo.analysis_service import (
-    DEFAULT_TARGET_PCT,
-    analyze_taekwondo,
-    prepare_taekwondo_template_cache,
-    render_taekwondo_moments,
-    taekwondo_template_cache_exists,
+from reflex_frontend.api_client import (
+    ApiClientError,
+    get_analysis_job,
+    normalize_moment_artifact_urls,
+    normalize_result_artifact_urls,
+    refresh_taekwondo_moments_job,
+    start_analysis_job,
 )
 
 
 UPLOAD_ID = "student-upload"
 TK_UPLOAD_ID = "taekwondo-student-upload"
 ADMIN_TEMPLATE_UPLOAD_ID = "admin-template-upload"
+DEFAULT_TARGET_PCT = 5
 
 
 def _safe_name(filename: str) -> str:
@@ -93,6 +90,38 @@ def _fake_taekwondo_progress(elapsed_seconds: float) -> tuple[int, str]:
     return 92, "Đang hoàn thiện kết quả Taekwondo..."
 
 
+def _pushup_template_cache_exists(template_id: str | None) -> bool:
+    try:
+        from push_up.analysis_service import template_cache_exists
+    except ModuleNotFoundError:
+        return True
+    return template_cache_exists(template_id)
+
+
+def _prepare_pushup_template_cache(template_id: str | None) -> None:
+    try:
+        from push_up.analysis_service import prepare_template_cache
+    except ModuleNotFoundError:
+        return
+    prepare_template_cache(template_id)
+
+
+def _taekwondo_template_cache_exists() -> bool:
+    try:
+        from taekwondo.analysis_service import taekwondo_template_cache_exists
+    except ModuleNotFoundError:
+        return True
+    return taekwondo_template_cache_exists()
+
+
+def _prepare_taekwondo_template_cache() -> None:
+    try:
+        from taekwondo.analysis_service import prepare_taekwondo_template_cache
+    except ModuleNotFoundError:
+        return
+    prepare_taekwondo_template_cache()
+
+
 class AnalysisState(rx.State):
     current_username: str = ""
     current_role: str = "user"
@@ -125,6 +154,7 @@ class AnalysisState(rx.State):
     student_video_preview_relpath: str = ""
     analysis_artifact_relpaths: list[str] = []
     analysis_owner_username: str = ""
+    analysis_job_id: str = ""
 
     is_uploading: bool = False
     is_processing: bool = False
@@ -152,6 +182,7 @@ class AnalysisState(rx.State):
     tk_snapshot_relpath: str = ""
     tk_artifact_relpaths: list[str] = []
     tk_analysis_owner_username: str = ""
+    tk_analysis_job_id: str = ""
     tk_is_uploading: bool = False
     tk_is_processing: bool = False
     tk_progress_label: str = ""
@@ -209,7 +240,12 @@ class AnalysisState(rx.State):
 
     @rx.var
     def tk_moments_disabled(self) -> bool:
-        return self.tk_is_processing or self.tk_is_loading_moments or not self.tk_snapshot_relpath
+        return (
+            self.tk_is_processing
+            or self.tk_is_loading_moments
+            or not self.tk_snapshot_relpath
+            or not self.tk_analysis_job_id
+        )
 
     def load_app_state(self):
         init_auth_db()
@@ -223,7 +259,7 @@ class AnalysisState(rx.State):
         self._refresh_exercises()
         self._refresh_templates()
         _cleanup_stale_temp_files()
-        if template_cache_exists(self.selected_template_id):
+        if _pushup_template_cache_exists(self.selected_template_id):
             self.template_ready = True
             self.template_loading = False
             self.template_status = "Sẵn sàng"
@@ -241,7 +277,7 @@ class AnalysisState(rx.State):
         self._refresh_exercises()
         self._refresh_templates()
         _cleanup_stale_temp_files()
-        if taekwondo_template_cache_exists():
+        if _taekwondo_template_cache_exists():
             self.tk_template_ready = True
             self.tk_template_loading = False
             self.tk_template_status = "Sẵn sàng"
@@ -257,7 +293,7 @@ class AnalysisState(rx.State):
     async def prepare_template_background(self):
         async with self:
             selected_template_id = self.selected_template_id
-        await rx.run_in_thread(lambda: prepare_template_cache(selected_template_id))
+        await rx.run_in_thread(lambda: _prepare_pushup_template_cache(selected_template_id))
         async with self:
             self.template_ready = True
             self.template_loading = False
@@ -265,7 +301,7 @@ class AnalysisState(rx.State):
 
     @rx.event(background=True)
     async def prepare_taekwondo_template_background(self):
-        await rx.run_in_thread(prepare_taekwondo_template_cache)
+        await rx.run_in_thread(_prepare_taekwondo_template_cache)
         async with self:
             self.tk_template_ready = True
             self.tk_template_loading = False
@@ -408,7 +444,7 @@ class AnalysisState(rx.State):
     def select_template(self, template_id: str):
         self._apply_selected_template(template_id)
         self._clear_results()
-        if template_cache_exists(self.selected_template_id):
+        if _pushup_template_cache_exists(self.selected_template_id):
             self.template_ready = True
             self.template_loading = False
             self.template_status = "Sẵn sàng"
@@ -471,72 +507,91 @@ class AnalysisState(rx.State):
             self.progress_value = 8
             self.progress_label = "Đang chuẩn bị phân tích..."
 
-        upload_root = Path(rx.get_upload_dir())
-        analysis_task = asyncio.create_task(
-            rx.run_in_thread(
-                lambda: analyze_pushup(
-                    student_temp_path,
-                    upload_root,
+        started_at = time.monotonic()
+        try:
+            started_job = await rx.run_in_thread(
+                lambda: start_analysis_job(
+                    video_path=student_temp_path,
+                    exercise="pushup",
+                    template_id=selected_template_id,
                     save_artifacts=True,
                     enable_vlm_feedback=False,
-                    template_id=selected_template_id,
                 )
             )
-        )
-        started_at = time.monotonic()
-
-        while not analysis_task.done():
-            elapsed = time.monotonic() - started_at
-            fake_value, fake_label = _fake_analysis_progress(elapsed)
-
+            job_id = str(started_job["job_id"])
             async with self:
                 if (
                     self.current_username != analysis_owner_username
                     or self.student_video_temp_path != student_temp_path
                     or not self.is_processing
                 ):
+                    return None
+                self.analysis_job_id = job_id
+
+            job_payload = {}
+            while True:
+                elapsed = time.monotonic() - started_at
+                fake_value, fake_label = _fake_analysis_progress(elapsed)
+                job_payload = await rx.run_in_thread(lambda: get_analysis_job(job_id))
+
+                async with self:
+                    if (
+                        self.current_username != analysis_owner_username
+                        or self.student_video_temp_path != student_temp_path
+                        or not self.is_processing
+                    ):
+                        return None
+                    self.progress_value = max(self.progress_value, fake_value)
+                    self.progress_label = fake_label
+
+                if job_payload.get("status") in {"succeeded", "failed"}:
                     break
+                await asyncio.sleep(0.8)
 
-                self.progress_value = max(self.progress_value, fake_value)
-                self.progress_label = fake_label
+            if job_payload.get("status") == "failed":
+                result = job_payload.get("result") or {}
+                message = str(job_payload.get("error") or result.get("error") or "Phân tích thất bại.")
+                async with self:
+                    if (
+                        self.current_username != analysis_owner_username
+                        or self.student_video_temp_path != student_temp_path
+                    ):
+                        return None
+                    self.analysis_error = message
+                    self.is_processing = False
+                    self.progress_label = ""
+                    self.progress_value = 0
+                    self.main_errors = []
+                    self.rep_results = []
+                    self.coach_feedback = ""
+                return rx.toast(message, level="error")
 
-            await asyncio.sleep(0.7)
-
-        result = await analysis_task
-
-        if result.get("error"):
+            result = normalize_result_artifact_urls(job_payload.get("result") or {})
+        except ApiClientError as exc:
             async with self:
                 if (
                     self.current_username != analysis_owner_username
                     or self.student_video_temp_path != student_temp_path
                 ):
                     return None
-                self.analysis_error = result["error"]
+                self.analysis_error = str(exc)
                 self.is_processing = False
                 self.progress_label = ""
                 self.progress_value = 0
                 self.main_errors = []
                 self.rep_results = []
                 self.coach_feedback = ""
-            return rx.toast(result["error"], level="error")
+            return rx.toast(str(exc), level="error")
 
         rep_results = []
-        artifact_paths = []
         for rep in result["rep_results"]:
             rep_results.append(dict(rep))
-            for key in ("student_frame_path", "expert_frame_path"):
-                path = rep.get(key, "")
-                if path:
-                    artifact_paths.append(path)
 
         async with self:
             if (
                 self.current_username != analysis_owner_username
                 or self.student_video_temp_path != student_temp_path
             ):
-                upload_root = Path(rx.get_upload_dir())
-                for relpath in artifact_paths:
-                    _delete_path(str(upload_root / relpath))
                 return None
             self.template_ready = True
             self.template_loading = False
@@ -550,7 +605,7 @@ class AnalysisState(rx.State):
             self.coach_feedback = result.get("coach_feedback", "")
             self.main_errors = result["main_errors"]
             self.rep_results = rep_results
-            self.analysis_artifact_relpaths = artifact_paths
+            self.analysis_artifact_relpaths = []
             self.analysis_owner_username = analysis_owner_username
             self.progress_value = 100
             self.progress_label = "Đã hoàn tất phân tích."
@@ -609,43 +664,74 @@ class AnalysisState(rx.State):
             self.tk_progress_value = 8
             self.tk_progress_label = "Đang chuẩn bị phân tích Taekwondo..."
 
-        upload_root = Path(rx.get_upload_dir())
-        analysis_task = asyncio.create_task(
-            rx.run_in_thread(lambda: analyze_taekwondo(student_temp_path, upload_root))
-        )
         started_at = time.monotonic()
-
-        while not analysis_task.done():
-            elapsed = time.monotonic() - started_at
-            fake_value, fake_label = _fake_taekwondo_progress(elapsed)
-
+        try:
+            started_job = await rx.run_in_thread(
+                lambda: start_analysis_job(
+                    video_path=student_temp_path,
+                    exercise="taekwondo",
+                    save_artifacts=True,
+                    enable_vlm_feedback=False,
+                )
+            )
+            job_id = str(started_job["job_id"])
             async with self:
                 if (
                     self.current_username != analysis_owner_username
                     or self.tk_student_video_temp_path != student_temp_path
                     or not self.tk_is_processing
                 ):
+                    return None
+                self.tk_analysis_job_id = job_id
+
+            job_payload = {}
+            while True:
+                elapsed = time.monotonic() - started_at
+                fake_value, fake_label = _fake_taekwondo_progress(elapsed)
+                job_payload = await rx.run_in_thread(lambda: get_analysis_job(job_id))
+
+                async with self:
+                    if (
+                        self.current_username != analysis_owner_username
+                        or self.tk_student_video_temp_path != student_temp_path
+                        or not self.tk_is_processing
+                    ):
+                        return None
+                    self.tk_progress_value = max(self.tk_progress_value, fake_value)
+                    self.tk_progress_label = fake_label
+
+                if job_payload.get("status") in {"succeeded", "failed"}:
                     break
+                await asyncio.sleep(0.8)
 
-                self.tk_progress_value = max(self.tk_progress_value, fake_value)
-                self.tk_progress_label = fake_label
+            if job_payload.get("status") == "failed":
+                result = job_payload.get("result") or {}
+                message = str(job_payload.get("error") or result.get("error") or "Phân tích Taekwondo thất bại.")
+                async with self:
+                    if (
+                        self.current_username != analysis_owner_username
+                        or self.tk_student_video_temp_path != student_temp_path
+                    ):
+                        return None
+                    self.tk_analysis_error = message
+                    self.tk_is_processing = False
+                    self.tk_progress_label = ""
+                    self.tk_progress_value = 0
+                    self.tk_moment_results = []
+                    self.tk_coach_feedback = ""
+                    self.tk_snapshot_relpath = ""
+                    self.tk_is_loading_moments = False
+                return rx.toast(message, level="error")
 
-            await asyncio.sleep(0.7)
-
-        result = await analysis_task
-
-        if result.get("error"):
-            artifact_relpaths = result.get("artifact_relpaths", [])
-            for relpath in artifact_relpaths:
-                _delete_path(str(upload_root / relpath))
-
+            result = normalize_result_artifact_urls(job_payload.get("result") or {})
+        except ApiClientError as exc:
             async with self:
                 if (
                     self.current_username != analysis_owner_username
                     or self.tk_student_video_temp_path != student_temp_path
                 ):
                     return None
-                self.tk_analysis_error = result["error"]
+                self.tk_analysis_error = str(exc)
                 self.tk_is_processing = False
                 self.tk_progress_label = ""
                 self.tk_progress_value = 0
@@ -653,16 +739,13 @@ class AnalysisState(rx.State):
                 self.tk_coach_feedback = ""
                 self.tk_snapshot_relpath = ""
                 self.tk_is_loading_moments = False
-            return rx.toast(result["error"], level="error")
+            return rx.toast(str(exc), level="error")
 
-        artifact_relpaths = list(result.get("artifact_relpaths", []))
         async with self:
             if (
                 self.current_username != analysis_owner_username
                 or self.tk_student_video_temp_path != student_temp_path
             ):
-                for relpath in artifact_relpaths:
-                    _delete_path(str(upload_root / relpath))
                 return None
 
             self.tk_template_ready = True
@@ -675,7 +758,7 @@ class AnalysisState(rx.State):
             self.tk_target_pct = int(result.get("target_pct", DEFAULT_TARGET_PCT))
             self.tk_moment_results = list(result.get("moment_results", []))
             self.tk_snapshot_relpath = result.get("snapshot_relpath", "")
-            self.tk_artifact_relpaths = _merge_relpaths(self.tk_artifact_relpaths, artifact_relpaths)
+            self.tk_artifact_relpaths = []
             self.tk_analysis_owner_username = analysis_owner_username
             self.tk_is_loading_moments = False
             self.tk_progress_value = 100
@@ -696,7 +779,7 @@ class AnalysisState(rx.State):
 
         self.tk_target_pct = next_value
         self.tk_analysis_error = ""
-        if not self.tk_snapshot_relpath or self.tk_is_processing or self.tk_is_loading_moments:
+        if not self.tk_snapshot_relpath or not self.tk_analysis_job_id or self.tk_is_processing or self.tk_is_loading_moments:
             return None
         self.tk_is_loading_moments = True
         return AnalysisState.refresh_taekwondo_moments
@@ -705,21 +788,20 @@ class AnalysisState(rx.State):
     async def refresh_taekwondo_moments(self):
         async with self:
             snapshot_relpath = self.tk_snapshot_relpath
+            job_id = self.tk_analysis_job_id
             target_pct = self.tk_target_pct
             analysis_owner_username = self.current_username
             student_temp_path = self.tk_student_video_temp_path
 
-        if not snapshot_relpath:
+        if not snapshot_relpath or not job_id:
             async with self:
                 self.tk_is_loading_moments = False
             return None
 
-        upload_root = Path(rx.get_upload_dir())
         try:
             result = await rx.run_in_thread(
-                lambda: render_taekwondo_moments(
-                    snapshot_path=snapshot_relpath,
-                    upload_root=upload_root,
+                lambda: refresh_taekwondo_moments_job(
+                    job_id=job_id,
                     target_pct=target_pct,
                 )
             )
@@ -742,12 +824,9 @@ class AnalysisState(rx.State):
             ):
                 self.tk_is_loading_moments = False
                 return None
-            self.tk_target_pct = int(result["target_pct"])
-            self.tk_moment_results = list(result["moment_results"])
-            self.tk_artifact_relpaths = _merge_relpaths(
-                self.tk_artifact_relpaths,
-                list(result.get("artifact_relpaths", [])),
-            )
+                self.tk_target_pct = int(result["target_pct"])
+            self.tk_moment_results = normalize_moment_artifact_urls(list(result["moment_results"]))
+            self.tk_artifact_relpaths = []
             self.tk_is_loading_moments = False
 
     def _delete_student_temp_file(self):
@@ -819,6 +898,7 @@ class AnalysisState(rx.State):
         self.student_video_temp_path = ""
         self.student_video_preview_relpath = ""
         self.analysis_owner_username = ""
+        self.analysis_job_id = ""
         self.is_uploading = False
         self._clear_results()
 
@@ -827,6 +907,7 @@ class AnalysisState(rx.State):
         self.tk_student_video_temp_path = ""
         self.tk_student_video_preview_relpath = ""
         self.tk_analysis_owner_username = ""
+        self.tk_analysis_job_id = ""
         self.tk_is_uploading = False
         self._clear_taekwondo_results()
 

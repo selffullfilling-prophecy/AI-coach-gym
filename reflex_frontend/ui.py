@@ -1966,7 +1966,7 @@ def frame_image(title: str, path) -> rx.Component:
         rx.text(title, font_weight="800", font_size="0.9rem", margin_bottom="8px"),
         rx.box(
             rx.image(
-                src=rx.get_upload_url(path),
+                src=path,
                 width="100%",
                 height="100%",
                 object_fit="contain",
