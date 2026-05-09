@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, status
 
 from app.schemas.auth import AuthRequest, UserCreateRequest, UserResponse
-from push_up.auth_store import authenticate, create_user
+from app.exercises.push_up.auth_store import authenticate, create_user
 
 
 router = APIRouter()

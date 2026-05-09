@@ -439,3 +439,78 @@ Ket qua:
   - `compileall`: OK.
   - `unittest`: 8 tests OK.
   - `pytest`: 8 passed.
+
+## Cap nhat tai lieu kien truc backend
+
+Ngay: 2026-05-09
+
+### Ly do
+
+- Can co mot file `.md` mo ta ro backend FastAPI hien tai dang hoat dong nhu the nao.
+- Can tra loi ro viec co nen dua core `push_up`, `taekwondo` va cac bai tap sau nay vao folder `app/` hay khong.
+- Can danh gia viec dat frontend moi trong folder `web/`.
+
+### Thay doi
+
+- Tao `BACKEND_ARCHITECTURE.md`.
+- Mo ta entry point `app/api/main.py`, router API, cau hinh, auth, phan quyen, analysis job, upload/artifact va gioi han cua in-memory job store.
+- De xuat cau truc `app/exercises/` cho core bai tap.
+- De xuat dung folder root-level `web/` cho frontend moi.
+
+## Sua loi chay truc tiep `app/api/main.py`
+
+Ngay: 2026-05-09
+
+### Ly do
+
+- Khi user `cd app/api` roi chay `python main.py`, Python chi dua folder `app/api` vao import path nen khong tim thay package goc `app`.
+- Loi gap phai: `ModuleNotFoundError: No module named 'app'`.
+
+### Thay doi
+
+- Cap nhat `app/api/main.py` de them project root vao `sys.path` khi file duoc chay truc tiep.
+- Them block `if __name__ == "__main__"` de `python main.py` khoi dong uvicorn tai `127.0.0.1:8000`.
+- Cach chay khuyen nghi van la chay tu project root: `uvicorn app.api.main:app --reload --host 127.0.0.1 --port 8000`.
+
+### Kiem tra
+
+- `python -m compileall app\api\main.py`: OK.
+- Chay tu `app/api` bang `python -c "import runpy; d=runpy.run_path('main.py', run_name='not_main'); print(type(d['app']).__name__)"`: in ra `FastAPI`.
+
+## Chuyen core push-up vao `app/exercises`
+
+Ngay: 2026-05-09
+
+### Ly do
+
+- User muon dua core cac bai tap vao trong folder `app`, truoc mat lam voi `push_up`, `taekwondo` de sau.
+- Muc tieu la gom business logic backend ve mot namespace ro rang va de scale them bai tap moi.
+
+### Thay doi
+
+- Tao package `app/exercises/`.
+- Chuyen cac module core push-up sang `app/exercises/push_up/`:
+  - `analysis_service.py`
+  - `auth_store.py`
+  - `engine.py`
+  - `evaluator.py`
+  - `exercise_registry.py`
+  - `feedback_graph.py`
+  - `processor.py`
+  - `rules.py`
+  - `similarity.py`
+  - `template_registry.py`
+- Cap nhat import noi bo push-up tu `push_up.*` sang `app.exercises.push_up.*`.
+- Cap nhat `BASE_DIR` trong cac module da move de van tro ve project root.
+- Cap nhat backend FastAPI va Reflex state de dung namespace moi.
+- Giu lai package `push_up/` cu voi compatibility wrappers de cac import cu nhu `push_up.exercise_registry` van hoat dong.
+- Cap nhat `BACKEND_ARCHITECTURE.md` de phan anh trang thai moi.
+
+### Kiem tra
+
+- `python -m compileall app push_up reflex_frontend tests\test_fastapi_backend.py tests\test_exercise_registry.py`: OK.
+- `python -m unittest tests.test_fastapi_backend tests.test_exercise_registry`: 8 tests OK.
+- `python -m pytest tests\test_fastapi_backend.py tests\test_exercise_registry.py`: 8 passed.
+- Kiem tra compatibility wrapper: `push_up.exercise_registry` va `app.exercises.push_up.exercise_registry` tro cung mot module.
+- Kiem tra FastAPI: `/health` tra 200, `/exercises` tra 200.
+- Kiem tra Reflex import: in ra `App`.

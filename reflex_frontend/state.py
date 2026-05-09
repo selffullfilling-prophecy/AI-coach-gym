@@ -8,9 +8,9 @@ import uuid
 
 import reflex as rx
 
-from push_up.auth_store import authenticate, create_user, init_auth_db
-from push_up.exercise_registry import create_exercise, init_exercise_db, list_exercises
-from push_up.template_registry import (
+from app.exercises.push_up.auth_store import authenticate, create_user, init_auth_db
+from app.exercises.push_up.exercise_registry import create_exercise, init_exercise_db, list_exercises
+from app.exercises.push_up.template_registry import (
     DEFAULT_TEMPLATE_ID,
     create_template,
     list_templates,
@@ -92,7 +92,7 @@ def _fake_taekwondo_progress(elapsed_seconds: float) -> tuple[int, str]:
 
 def _pushup_template_cache_exists(template_id: str | None) -> bool:
     try:
-        from push_up.analysis_service import template_cache_exists
+        from app.exercises.push_up.analysis_service import template_cache_exists
     except ModuleNotFoundError:
         return True
     return template_cache_exists(template_id)
@@ -100,7 +100,7 @@ def _pushup_template_cache_exists(template_id: str | None) -> bool:
 
 def _prepare_pushup_template_cache(template_id: str | None) -> None:
     try:
-        from push_up.analysis_service import prepare_template_cache
+        from app.exercises.push_up.analysis_service import prepare_template_cache
     except ModuleNotFoundError:
         return
     prepare_template_cache(template_id)

@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Header, HTTPException, status
 
 from app.schemas.exercises import ExerciseCreateRequest, ExerciseResponse
-from push_up.exercise_registry import create_exercise, list_exercises
+from app.exercises.push_up.exercise_registry import create_exercise, list_exercises
 
 
 router = APIRouter()
