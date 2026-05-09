@@ -18,7 +18,10 @@ class PoseEstimator:
                 f"Pose model not found: {resolved_model_path}"
             )
 
-        base_options = python.BaseOptions(model_asset_path=str(resolved_model_path))
+        with open(resolved_model_path, "rb") as f:
+            model_bytes = f.read()
+
+        base_options = python.BaseOptions(model_asset_buffer=model_bytes)
         options = vision.PoseLandmarkerOptions(
             base_options=base_options,
             running_mode=vision.RunningMode.VIDEO,
