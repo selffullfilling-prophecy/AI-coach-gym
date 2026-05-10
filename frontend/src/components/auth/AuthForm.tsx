@@ -2,15 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { LanguageSwitcher } from "@/components/layout/LanguageSwitcher";
+import { useLanguage } from "@/lib/i18n";
 
 type AuthMode = "login" | "register";
 
 export function AuthForm({ mode }: { mode: AuthMode }) {
   const router = useRouter();
-  const { login, register } = useAuth();
+  const { isAuthenticated, isReady, login, register } = useAuth();
+  const { t } = useLanguage();
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,6 +21,12 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isRegister = mode === "register";
+
+  useEffect(() => {
+    if (isReady && isAuthenticated) {
+      router.replace("/analysis");
+    }
+  }, [isAuthenticated, isReady, router]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -30,98 +39,93 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
       } else {
         await login({ username, password });
       }
-      router.push("/analysis");
+      router.replace("/analysis");
+      router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể xác thực tài khoản.");
+      setError(err instanceof Error ? err.message : t.auth.cannotAuth);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   return (
-    <main className="min-h-screen px-margin-mobile md:px-margin-desktop py-24 flex items-center justify-center bg-background text-on-surface">
-      <section className="w-full max-w-[1120px] grid lg:grid-cols-[1fr_460px] gap-10 items-stretch">
-        <div className="hidden lg:flex relative overflow-hidden rounded-xl border border-white/10 bg-surface-container-low p-10 flex-col justify-between">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(75,226,119,0.18),transparent_32%),radial-gradient(circle_at_80%_60%,rgba(76,215,246,0.14),transparent_30%)]" />
-          <div className="relative">
-            <Link href="/" className="font-display text-3xl text-primary">AICoaching</Link>
-            <h1 className="mt-16 font-display text-display-lg leading-tight">
-              Secure access for video analysis.
-            </h1>
-            <p className="mt-5 max-w-xl text-on-surface-variant text-body-md">
-              Đăng nhập để lưu phiên làm việc, phân quyền admin/user và chuẩn bị cho dashboard cá nhân.
-            </p>
+    <main className="min-h-screen bg-background px-5 py-10 text-on-surface">
+      <div className="mx-auto grid min-h-[calc(100vh-80px)] max-w-6xl items-center gap-8 lg:grid-cols-[0.95fr_1.05fr]">
+        <section className="order-2 rounded-3xl border border-outline-variant bg-white p-8 shadow-sm lg:order-1">
+          <div className="flex items-center justify-between gap-3">
+            <Link href="/" className="inline-flex items-center gap-2 font-bold text-on-surface">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">AI</span>
+              {t.common.appName}
+            </Link>
+            <LanguageSwitcher />
           </div>
-          <div className="relative grid grid-cols-3 gap-3 text-center font-data text-label-caps text-on-surface-variant">
-            <div className="rounded border border-white/10 bg-surface/70 p-4">
-              <div className="text-primary text-data-lg">JWT</div>
-              SESSION
-            </div>
-            <div className="rounded border border-white/10 bg-surface/70 p-4">
-              <div className="text-secondary text-data-lg">2</div>
-              ROLES
-            </div>
-            <div className="rounded border border-white/10 bg-surface/70 p-4">
-              <div className="text-primary text-data-lg">G</div>
-              GOOGLE
-            </div>
+          <h1 className="mt-10 text-3xl font-bold md:text-4xl">
+            {isRegister ? t.auth.registerTitle : t.auth.loginTitle}
+          </h1>
+          <p className="mt-4 text-lg leading-8 text-on-surface-variant">
+            {t.auth.introDescription}
+          </p>
+          <div className="mt-8 grid gap-3">
+            {t.auth.benefits.map((item) => (
+              <div key={item} className="flex items-center gap-3 rounded-2xl bg-surface-container-low p-4">
+                <span className="material-symbols-outlined text-primary">check_circle</span>
+                <span className="font-medium">{item}</span>
+              </div>
+            ))}
           </div>
-        </div>
+        </section>
 
-        <div className="rounded-xl border border-white/10 bg-surface-container-lowest p-6 md:p-8 shadow-2xl">
+        <section className="order-1 rounded-3xl border border-outline-variant bg-white p-6 shadow-lg shadow-slate-200/70 md:p-8 lg:order-2">
           <div className="mb-8">
-            <Link href="/" className="font-display text-2xl text-primary lg:hidden">AICoaching</Link>
-            <h2 className="mt-4 font-display text-headline-lg-mobile md:text-headline-lg">
-              {isRegister ? "Tạo tài khoản" : "Đăng nhập"}
-            </h2>
+            <h2 className="text-2xl font-bold">{isRegister ? t.auth.registerHeading : t.auth.loginHeading}</h2>
             <p className="mt-2 text-on-surface-variant">
-              {isRegister ? "Đăng ký tài khoản user để bắt đầu phân tích video." : "Dùng tài khoản thường hoặc Google để tiếp tục."}
+              {isRegister ? t.auth.registerDescription : t.auth.loginDescription}
             </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <label className="block">
-              <span className="font-data text-label-caps text-secondary">USERNAME</span>
+              <span className="text-sm font-semibold text-on-surface">{isRegister ? t.auth.username : t.auth.usernameOrEmail}</span>
               <input
                 value={username}
                 onChange={(event) => setUsername(event.target.value)}
                 autoComplete="username"
-                className="mt-2 w-full rounded border border-white/10 bg-surface-container px-4 py-3 text-on-surface outline-none focus:border-primary"
-                placeholder="athlete01"
+                className="mt-2 w-full rounded-xl border border-outline-variant bg-white px-4 py-3 text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                placeholder={isRegister ? "athlete01" : "athlete01 / you@example.com"}
                 required
               />
             </label>
 
             {isRegister && (
               <label className="block">
-                <span className="font-data text-label-caps text-secondary">EMAIL</span>
+                <span className="text-sm font-semibold text-on-surface">{t.auth.email}</span>
                 <input
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                   autoComplete="email"
                   type="email"
-                  className="mt-2 w-full rounded border border-white/10 bg-surface-container px-4 py-3 text-on-surface outline-none focus:border-primary"
+                  className="mt-2 w-full rounded-xl border border-outline-variant bg-white px-4 py-3 text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                   placeholder="you@example.com"
                 />
               </label>
             )}
 
             <label className="block">
-              <span className="font-data text-label-caps text-secondary">PASSWORD</span>
+              <span className="text-sm font-semibold text-on-surface">{t.auth.password}</span>
               <input
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 autoComplete={isRegister ? "new-password" : "current-password"}
                 type="password"
-                className="mt-2 w-full rounded border border-white/10 bg-surface-container px-4 py-3 text-on-surface outline-none focus:border-primary"
-                placeholder="••••••••"
+                className="mt-2 w-full rounded-xl border border-outline-variant bg-white px-4 py-3 text-on-surface outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+                placeholder={t.auth.passwordPlaceholder}
                 required
                 minLength={6}
               />
             </label>
 
             {error && (
-              <div className="rounded border border-error/40 bg-error/10 px-4 py-3 text-sm text-error">
+              <div className="rounded-xl border border-error/30 bg-error-container px-4 py-3 text-sm text-on-error-container">
                 {error}
               </div>
             )}
@@ -129,28 +133,28 @@ export function AuthForm({ mode }: { mode: AuthMode }) {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded bg-primary px-5 py-3 font-data text-label-caps text-on-primary transition-colors hover:bg-primary-fixed disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground hover:bg-primary-fixed disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? "PROCESSING..." : isRegister ? "CREATE ACCOUNT" : "LOGIN"}
+              {isSubmitting ? t.auth.submitting : isRegister ? t.auth.createAccount : t.auth.signIn}
             </button>
           </form>
 
           <div className="my-6 flex items-center gap-3 text-on-surface-variant">
-            <div className="h-px flex-1 bg-white/10" />
-            <span className="font-data text-label-caps">OR</span>
-            <div className="h-px flex-1 bg-white/10" />
+            <div className="h-px flex-1 bg-outline-variant" />
+            <span className="text-sm">{t.auth.or}</span>
+            <div className="h-px flex-1 bg-outline-variant" />
           </div>
 
           <GoogleSignInButton />
 
           <p className="mt-8 text-center text-on-surface-variant">
-            {isRegister ? "Đã có tài khoản?" : "Chưa có tài khoản?"}{" "}
-            <Link href={isRegister ? "/login" : "/register"} className="text-primary hover:text-primary-fixed">
-              {isRegister ? "Đăng nhập" : "Đăng ký"}
+            {isRegister ? t.auth.haveAccount : t.auth.noAccount}{" "}
+            <Link href={isRegister ? "/login" : "/register"} className="font-semibold text-primary hover:text-primary-fixed">
+              {isRegister ? t.auth.signIn : t.auth.signUp}
             </Link>
           </p>
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

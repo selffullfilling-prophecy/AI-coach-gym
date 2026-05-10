@@ -38,12 +38,28 @@ ERROR_GUIDANCE = {
     "hip_pike": "Hạ hông xuống để thân người về lại plank thẳng. Siết bụng, siết mông và để vai với hông lên xuống cùng lúc.",
 }
 
+ERROR_GUIDANCE_EN = {
+    "not_deep_enough": "Lower your chest more during the down phase. Think chest toward the floor, then press up fully with a steady rhythm.",
+    "hip_sag": "Brace your core and glutes before each rep. Keep your ribs down so your body stays straight from shoulders to heels.",
+    "body_not_straight": "Move your shoulders, hips, and heels together. If this is hard, slow down or use an elevated hand position to rebuild clean reps.",
+    "head_misaligned": "Keep your neck neutral and look at the floor about 20 to 30 cm in front of your hands. Avoid jutting your chin or dropping your head.",
+    "hip_pike": "Lower your hips back into a straight plank. Brace your core and glutes so shoulders and hips move up and down together.",
+}
+
 ERROR_LABELS = {
     "not_deep_enough": "Biên độ xuống chưa đủ",
     "hip_sag": "Xệ hông, võng lưng",
     "body_not_straight": "Mất form thân người",
     "head_misaligned": "Cúi đầu, gập cổ",
     "hip_pike": "Mông nhô cao",
+}
+
+ERROR_LABELS_EN = {
+    "not_deep_enough": "Not deep enough",
+    "hip_sag": "Hip sag / lower back arch",
+    "body_not_straight": "Body line not straight",
+    "head_misaligned": "Head or neck misaligned",
+    "hip_pike": "Hips too high",
 }
 
 ERROR_DETAILS = {
@@ -54,12 +70,103 @@ ERROR_DETAILS = {
     "hip_pike": "Hông bị đẩy lên quá cao, thân người thành chữ V thay vì plank thẳng.",
 }
 
+ERROR_DETAILS_EN = {
+    "not_deep_enough": "During the down phase, your chest does not lower enough, so the rep is missing range of motion.",
+    "hip_sag": "Your hips drop, causing the lower back to arch and the body line to lose tension.",
+    "body_not_straight": "Your shoulders, hips, and heels are not staying aligned throughout the rep.",
+    "head_misaligned": "Your head drops too much, so the neck is not neutral with the body line.",
+    "hip_pike": "Your hips rise too high, making the body form a V shape instead of a straight plank.",
+}
+
 ARROW_LABELS = {
     "not_deep_enough": "Biên độ xuống chưa đủ sâu",
     "hip_sag": "Xệ hông, võng lưng",
     "body_not_straight": "Mất form thân người",
     "head_misaligned": "Cúi đầu, gập cổ",
     "hip_pike": "Mông nhô cao",
+}
+
+ARROW_LABELS_EN = {
+    "not_deep_enough": "Not deep enough",
+    "hip_sag": "Hip sag",
+    "body_not_straight": "Body line issue",
+    "head_misaligned": "Head position",
+    "hip_pike": "Hips too high",
+}
+
+LANGUAGE_COPY = {
+    "vi": {
+        "labels": ERROR_LABELS,
+        "details": ERROR_DETAILS,
+        "guidance": ERROR_GUIDANCE,
+        "arrow_labels": ARROW_LABELS,
+        "default_guidance": "Giữ nhịp ổn định và kiểm soát tốt hơn.",
+        "default_main_guidance": "Ưu tiên sửa lỗi này trước trong các rep tiếp theo.",
+        "technical_error": "Lỗi kỹ thuật",
+        "correct_form": "Đúng form",
+        "has_error": "Có lỗi",
+        "no_pose_error": "Không nhận diện được tư thế hít đất trong video. Vui lòng quay rõ toàn thân, đủ sáng và thử lại.",
+        "exercise_label": "Hít đất / Push-up",
+        "default_template_title": "Hít đất chuẩn",
+        "no_valid_rep": "Chưa có rep hợp lệ để phân tích.",
+        "summary_completed": "Bạn hoàn thành {total_reps} rep",
+        "summary_below_target": ", thấp hơn mục tiêu {target_reps} rep.",
+        "summary_completed_period": ".",
+        "summary_high": "Kỹ thuật tổng thể ổn định và khá gần với mẫu chuẩn.",
+        "summary_medium": "Kỹ thuật tương đối tốt nhưng vẫn có vài rep cần chỉnh lại form.",
+        "summary_low": "Form chưa ổn định, nên ưu tiên sửa các lỗi chính trước khi tăng số rep.",
+        "summary_top_error": "Lỗi xuất hiện nhiều nhất là {label} ở {count} rep.",
+        "summary_trailing_drop": "Các rep cuối có dấu hiệu giảm chất lượng, khả năng cao do mất ổn định hoặc xuống sức.",
+        "summary_best_rep": "Rep tốt nhất là rep {rep_num} với điểm {score_pct:.1f}%.",
+        "feedback_good": (
+            "Coach nhận xét: Rep đúng form.\n"
+            "Biểu hiện: Rep giữ được nhịp xuống lên ổn định và thân người tương đối thẳng.\n"
+            "Cách sửa: Tiếp tục giữ nhịp đều và duy trì thân người thẳng ở cả pha xuống lẫn pha lên."
+        ),
+        "coach_error": "Coach nhận xét: Rep có lỗi kỹ thuật.",
+        "primary_error": "Lỗi chính",
+        "extra_error": "Lỗi thêm",
+        "error_detail": "Chi tiết lỗi",
+        "extra_error_detail": "Chi tiết lỗi thêm",
+        "fix": "Cách sửa",
+        "extra_fix": "Cách sửa thêm",
+    },
+    "en": {
+        "labels": ERROR_LABELS_EN,
+        "details": ERROR_DETAILS_EN,
+        "guidance": ERROR_GUIDANCE_EN,
+        "arrow_labels": ARROW_LABELS_EN,
+        "default_guidance": "Keep a steady rhythm and control each rep better.",
+        "default_main_guidance": "Prioritize fixing this issue in your next reps.",
+        "technical_error": "Technique issue",
+        "correct_form": "Good form",
+        "has_error": "Needs attention",
+        "no_pose_error": "Could not detect a valid push-up pose in the video. Please record your full body in good lighting and try again.",
+        "exercise_label": "Push-up",
+        "default_template_title": "Standard push-up",
+        "no_valid_rep": "No valid reps were available for analysis.",
+        "summary_completed": "You completed {total_reps} reps",
+        "summary_below_target": ", below the target of {target_reps} reps.",
+        "summary_completed_period": ".",
+        "summary_high": "Your overall technique is stable and close to the reference sample.",
+        "summary_medium": "Your technique is fairly good, but a few reps still need form corrections.",
+        "summary_low": "Your form is not stable yet. Fix the main issues before increasing rep count.",
+        "summary_top_error": "The most frequent issue is {label}, appearing in {count} reps.",
+        "summary_trailing_drop": "Your final reps show a drop in quality, likely due to fatigue or loss of stability.",
+        "summary_best_rep": "Your best rep is rep {rep_num} with a score of {score_pct:.1f}%.",
+        "feedback_good": (
+            "Coach feedback: Good form.\n"
+            "Observation: This rep keeps a steady down-up rhythm and a mostly straight body line.\n"
+            "Correction: Keep the same controlled rhythm and maintain a straight body line in both phases."
+        ),
+        "coach_error": "Coach feedback: This rep has a technique issue.",
+        "primary_error": "Main issue",
+        "extra_error": "Additional issue",
+        "error_detail": "Issue detail",
+        "extra_error_detail": "Additional detail",
+        "fix": "How to fix",
+        "extra_fix": "Additional fix",
+    },
 }
 
 SEVERITY_RANK = {"high": 3, "medium": 2, "low": 1}
@@ -114,6 +221,7 @@ def analyze_pushup(
     save_artifacts: bool = False,
     enable_vlm_feedback: bool = True,
     template_id: str | None = None,
+    language: str = "vi",
 ) -> dict:
     """Analyze one student video.
 
@@ -124,6 +232,8 @@ def analyze_pushup(
     """
     upload_root = Path(
         upload_root) if upload_root is not None else DEBUG_ARTIFACTS_ROOT
+    language = _normalize_language(language)
+    copy = LANGUAGE_COPY[language]
     student_video_path = Path(student_video_path)
     cache_payload = prepare_template_cache(template_id)
     processor = VideoProcessor()
@@ -136,7 +246,7 @@ def analyze_pushup(
     selected_template_id = str(cache_payload.get(
         "template_id") or DEFAULT_TEMPLATE_ID)
     selected_template_title = str(cache_payload.get(
-        "template_title") or "Hít đất chuẩn")
+        "template_title") or copy["default_template_title"])
 
     run_id = ""
     run_dir: Path | None = None
@@ -150,9 +260,10 @@ def analyze_pushup(
         str(student_video_path))
     if not student_data:
         payload = {
-            "error": "Không nhận diện được tư thế hít đất trong video. Vui lòng quay rõ toàn thân, đủ sáng và thử lại.",
+            "error": copy["no_pose_error"],
             "exercise": "pushup",
-            "exercise_label": "Hít đất / Push-up",
+            "exercise_label": copy["exercise_label"],
+            "language": language,
             "template_id": selected_template_id,
             "template_title": selected_template_title,
             "student_video_path": _safe_relative_path(student_video_path, upload_root),
@@ -174,7 +285,8 @@ def analyze_pushup(
         payload = {
             "error": result["error"],
             "exercise": "pushup",
-            "exercise_label": "Hít đất / Push-up",
+            "exercise_label": copy["exercise_label"],
+            "language": language,
             "template_id": selected_template_id,
             "template_title": selected_template_title,
             "student_video_path": _safe_relative_path(student_video_path, upload_root),
@@ -197,7 +309,7 @@ def analyze_pushup(
     good_reps = 0
 
     for rep in result["rep_results"]:
-        rep_errors = [_serialize_error(error) for error in rep["errors"]]
+        rep_errors = [_serialize_error(error, language) for error in rep["errors"]]
         student_frame, frame_selection = _select_student_frame_for_rep(
             rep, student_data)
         expert_frame = _select_expert_frame_for_rep(
@@ -233,7 +345,7 @@ def analyze_pushup(
                 llm_visual = generate_rep_visual_feedback(
                     student_image_path=str(student_abs),
                     expert_image_path=str(expert_abs),
-                    rep_context=_build_rep_visual_context(rep, rep_errors),
+                    rep_context=_build_rep_visual_context(rep, rep_errors, language),
                 )
             if rule_arrow:
                 llm_visual["arrow"] = rule_arrow
@@ -254,13 +366,13 @@ def analyze_pushup(
                 "rep_num": int(rep["rep_num"]),
                 "score": round(float(rep["score"]), 4),
                 "score_pct": round(float(rep["score"]) * 100, 1),
-                "status": _rep_status_label(float(rep["score"]), rep_errors),
+                "status": _rep_status_label(float(rep["score"]), rep_errors, language),
                 "status_tone": _rep_status_tone(float(rep["score"]), rep_errors),
                 "errors": rep_errors,
                 "error_labels": [error["label"] for error in rep_errors],
-                "primary_error": rep_errors[0]["label"] if rep_errors else "Đúng form",
-                "feedback": _rep_feedback(rep_errors),
-                "rule_feedback": _rep_feedback(rep_errors),
+                "primary_error": rep_errors[0]["label"] if rep_errors else copy["correct_form"],
+                "feedback": _rep_feedback(rep_errors, language),
+                "rule_feedback": _rep_feedback(rep_errors, language),
                 "llm_feedback": llm_visual.get("feedback", ""),
                 "llm_feedback_source": llm_visual.get("source", ""),
                 "llm_feedback_error": llm_visual.get("error", ""),
@@ -290,16 +402,17 @@ def analyze_pushup(
         total_reps=int(result["st_reps_count"]),
         target_reps=int(result["ex_reps_count"]),
         main_errors=error_counter,
+        language=language,
     )
 
     main_errors = [
         {
             "type": error_type,
-            "label": ERROR_LABELS.get(error_type, error_type),
-            "detail": ERROR_DETAILS.get(error_type, ERROR_LABELS.get(error_type, error_type)),
+            "label": copy["labels"].get(error_type, error_type),
+            "detail": copy["details"].get(error_type, copy["labels"].get(error_type, error_type)),
             "count": count,
             "severity": _highest_severity(rep_cards, error_type),
-            "guidance": ERROR_GUIDANCE.get(error_type, "Ưu tiên sửa lỗi này trước trong các rep tiếp theo."),
+            "guidance": copy["guidance"].get(error_type, copy["default_main_guidance"]),
         }
         for error_type, count in error_counter.most_common()
     ]
@@ -307,7 +420,8 @@ def analyze_pushup(
     payload = {
         "error": None,
         "exercise": "pushup",
-        "exercise_label": "Hít đất / Push-up",
+        "exercise_label": copy["exercise_label"],
+        "language": language,
         "template_id": selected_template_id,
         "template_title": selected_template_title,
         "overall_score": round(float(result["overall_score"]), 4),
@@ -690,8 +804,9 @@ def _empty_rep_visual_feedback() -> dict:
     }
 
 
-def _build_rep_visual_context(rep: dict, rep_errors: list[dict]) -> dict:
+def _build_rep_visual_context(rep: dict, rep_errors: list[dict], language: str = "vi") -> dict:
     return {
+        "language": _normalize_language(language),
         "rep_num": int(rep["rep_num"]),
         "score_pct": round(float(rep["score"]) * 100, 1),
         "rule_score_pct": round(float(rep["rule_score"]) * 100, 1),
@@ -707,7 +822,7 @@ def _build_rep_visual_context(rep: dict, rep_errors: list[dict]) -> dict:
             }
             for error in rep_errors
         ],
-        "rule_feedback": _rep_feedback(rep_errors),
+        "rule_feedback": _rep_feedback(rep_errors, str(rep_context.get("language") or "vi")),
     }
 
 
@@ -722,7 +837,7 @@ def _build_rule_arrow(rep_errors: list[dict], landmark_points: list[dict]) -> di
             return {
                 "x": target["x"],
                 "y": target["y"],
-                "label": ARROW_LABELS.get(error_type, error.get("label") or "Lỗi kỹ thuật"),
+                "label": error.get("arrow_label") or error.get("label") or LANGUAGE_COPY["vi"]["technical_error"],
                 "source": "rule_landmark",
                 "error_type": error_type,
             }
@@ -892,14 +1007,21 @@ def _clamp(value: int, lower: int, upper: int) -> int:
     return max(lower, min(value, upper))
 
 
-def _serialize_error(error: dict) -> dict:
+def _normalize_language(language: str | None) -> str:
+    return "en" if str(language or "").strip().lower().startswith("en") else "vi"
+
+
+def _serialize_error(error: dict, language: str = "vi") -> dict:
+    copy = LANGUAGE_COPY[_normalize_language(language)]
+    error_type = error["type"]
     payload = {
-        "type": error["type"],
-        "label": ERROR_LABELS.get(error["type"], error["message"]),
-        "detail": ERROR_DETAILS.get(error["type"], ERROR_LABELS.get(error["type"], error["message"])),
-        "message": error["message"],
+        "type": error_type,
+        "label": copy["labels"].get(error_type, error["message"]),
+        "detail": copy["details"].get(error_type, copy["labels"].get(error_type, error["message"])),
+        "message": copy["details"].get(error_type, copy["labels"].get(error_type, error["message"])),
         "severity": error["severity"],
-        "guidance": ERROR_GUIDANCE.get(error["type"], "Giữ nhịp ổn định và kiểm soát tốt hơn."),
+        "guidance": copy["guidance"].get(error_type, copy["default_guidance"]),
+        "arrow_label": copy["arrow_labels"].get(error_type, copy["technical_error"]),
     }
     if error.get("frames"):
         payload["frames"] = [int(frame) for frame in error["frames"]]
@@ -911,10 +1033,11 @@ def _serialize_error(error: dict) -> dict:
     return payload
 
 
-def _rep_status_label(score: float, errors: list[dict]) -> str:
+def _rep_status_label(score: float, errors: list[dict], language: str = "vi") -> str:
+    copy = LANGUAGE_COPY[_normalize_language(language)]
     if errors:
-        return "Có lỗi"
-    return "Đúng form"
+        return copy["has_error"]
+    return copy["correct_form"]
 
 
 def _rep_status_tone(score: float, errors: list[dict]) -> str:
@@ -923,25 +1046,22 @@ def _rep_status_tone(score: float, errors: list[dict]) -> str:
     return "good"
 
 
-def _rep_feedback(errors: list[dict]) -> str:
+def _rep_feedback(errors: list[dict], language: str = "vi") -> str:
+    copy = LANGUAGE_COPY[_normalize_language(language)]
     if not errors:
-        return (
-            "Coach nhận xét: Rep đúng form.\n"
-            "Biểu hiện: Rep giữ được nhịp xuống lên ổn định và thân người tương đối thẳng.\n"
-            "Cách sửa: Tiếp tục giữ nhịp đều và duy trì thân người thẳng ở cả pha xuống lẫn pha lên."
-        )
+        return copy["feedback_good"]
 
     segments = []
     for index, error in enumerate(errors[:2], start=1):
-        label = error.get("label", "Lỗi kỹ thuật")
+        label = error.get("label", copy["technical_error"])
         detail = error.get("detail", label)
         guidance = error.get(
-            "guidance", "Giữ nhịp ổn định và kiểm soát rep tốt hơn.")
-        prefix = "Lỗi chính" if index == 1 else "Lỗi thêm"
-        detail_prefix = "Chi tiết lỗi" if index == 1 else "Chi tiết lỗi thêm"
-        guidance_prefix = "Cách sửa" if index == 1 else "Cách sửa thêm"
+            "guidance", copy["default_guidance"])
+        prefix = copy["primary_error"] if index == 1 else copy["extra_error"]
+        detail_prefix = copy["error_detail"] if index == 1 else copy["extra_error_detail"]
+        guidance_prefix = copy["fix"] if index == 1 else copy["extra_fix"]
         if index == 1:
-            segments.append("Coach nhận xét: Rep có lỗi kỹ thuật.")
+            segments.append(copy["coach_error"])
         segments.append(f"{prefix}: {label}")
         segments.append(f"{detail_prefix}: {detail}")
         segments.append(f"{guidance_prefix}: {guidance}")
@@ -963,39 +1083,44 @@ def _build_summary(
     total_reps: int,
     target_reps: int,
     main_errors: Counter[str],
+    language: str = "vi",
 ) -> str:
+    copy = LANGUAGE_COPY[_normalize_language(language)]
     if not rep_results:
-        return "Chưa có rep hợp lệ để phân tích."
+        return copy["no_valid_rep"]
 
     trailing_drop = rep_results[-1]["score"] < rep_results[0]["score"] - 0.1
     strongest_rep = max(rep_results, key=lambda rep: rep["score"])
 
-    segments = [f"Bạn hoàn thành {total_reps} rep"]
+    segments = [copy["summary_completed"].format(total_reps=total_reps)]
     if total_reps < target_reps:
-        segments[0] += f", thấp hơn mục tiêu {target_reps} rep."
+        segments[0] += copy["summary_below_target"].format(target_reps=target_reps)
     else:
-        segments[0] += "."
+        segments[0] += copy["summary_completed_period"]
 
     if overall_score >= 0.88:
-        segments.append("Kỹ thuật tổng thể ổn định và khá gần với mẫu chuẩn.")
+        segments.append(copy["summary_high"])
     elif overall_score >= 0.75:
-        segments.append(
-            "Kỹ thuật tương đối tốt nhưng vẫn có vài rep cần chỉnh lại form.")
+        segments.append(copy["summary_medium"])
     else:
-        segments.append(
-            "Form chưa ổn định, nên ưu tiên sửa các lỗi chính trước khi tăng số rep.")
+        segments.append(copy["summary_low"])
 
     if main_errors:
         top_error, count = main_errors.most_common(1)[0]
         segments.append(
-            f"Lỗi xuất hiện nhiều nhất là {ERROR_LABELS.get(top_error, top_error).lower()} ở {count} rep.")
+            copy["summary_top_error"].format(
+                label=copy["labels"].get(top_error, top_error).lower(),
+                count=count,
+            )
+        )
 
     if trailing_drop:
-        segments.append(
-            "Các rep cuối có dấu hiệu giảm chất lượng, khả năng cao do mất ổn định hoặc xuống sức.")
+        segments.append(copy["summary_trailing_drop"])
     else:
-        segments.append(
-            f"Rep tốt nhất là rep {strongest_rep['rep_num']} với điểm {strongest_rep['score_pct']:.1f}%.")
+        segments.append(copy["summary_best_rep"].format(
+            rep_num=strongest_rep["rep_num"],
+            score_pct=strongest_rep["score_pct"],
+        ))
 
     return " ".join(segments)
 

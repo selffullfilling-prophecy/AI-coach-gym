@@ -3,7 +3,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-import push_up.exercise_registry as exercise_registry
+import app.exercises.push_up.exercise_registry as exercise_registry
 
 
 class ExerciseRegistryTests(unittest.TestCase):

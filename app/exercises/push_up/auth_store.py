@@ -91,7 +91,10 @@ def authenticate(username: str, password: str) -> dict | None:
     username = _normalize_username(username)
     init_auth_db()
     with _connect() as conn:
-        row = conn.execute(_USER_SELECT_SQL + " WHERE username = ?", (username,)).fetchone()
+        row = conn.execute(
+            _USER_SELECT_SQL + " WHERE username = ? OR email = ?",
+            (username, username),
+        ).fetchone()
     if not row or not verify_password(password, row["password_hash"]):
         return None
     return _row_to_user(row)

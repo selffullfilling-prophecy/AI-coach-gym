@@ -10,194 +10,145 @@ function artifactSrc(path?: string) {
   return path.startsWith("http") ? path : `http://127.0.0.1:8000/uploads/${path}`;
 }
 
+function toneClass(tone?: string) {
+  if (tone === "good") return "bg-primary-container text-on-primary-container";
+  if (tone === "warning" || tone === "medium") return "bg-warning/15 text-amber-700";
+  return "bg-error-container text-on-error-container";
+}
+
 export function PushupResults({ result, setFile }: PushupResultsProps) {
+  const reps = result.rep_results || [];
+  const score = Math.round(result.overall_score_pct || 0);
+  const attentionReps = Math.max(0, (result.student_reps || reps.length || 0) - (result.good_reps || 0));
+
   return (
-    <div className="flex flex-col gap-6">
-      {/* Hero */}
-      <div className="glass-panel p-8 rounded-xl border border-white/10 bg-gradient-to-br from-surface-container/50 to-primary/10">
-        <span className="bg-success/20 text-success px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-4 inline-block">
-          Kết quả phân tích
-        </span>
-        <h2 className="text-5xl font-bold text-primary mb-2">
-          {Math.round(result.overall_score_pct || 0)}/100
-        </h2>
-        <p className="text-on-surface-variant max-w-2xl text-lg leading-relaxed">{result.summary}</p>
-        <div className="mt-6 flex gap-4">
+    <section className="space-y-6">
+      <div className="rounded-3xl border border-outline-variant bg-white p-6 shadow-sm md:p-8">
+        <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+          <div>
+            <span className="text-sm font-semibold text-primary">Kết quả phân tích</span>
+            <h2 className="mt-3 text-5xl font-bold text-on-surface">{score}/100</h2>
+            <p className="mt-3 max-w-2xl text-on-surface-variant">
+              {result.summary || "Video đã được phân tích. Xem các mục bên dưới để biết rep nào cần sửa."}
+            </p>
+          </div>
           <button
             onClick={() => setFile(null)}
-            className="px-6 py-2.5 font-bold rounded-lg border border-primary/50 text-primary hover:bg-primary/10 transition-colors flex items-center gap-2"
+            className="rounded-xl border border-outline-variant px-5 py-3 font-semibold text-on-surface hover:border-primary hover:text-primary"
           >
-            <span className="material-symbols-outlined text-[18px]">refresh</span> Phân tích video khác
+            Phân tích video khác
           </button>
         </div>
       </div>
 
-      {/* Metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {[
-          { label: "Số rep", value: result.student_reps, desc: "Đã phát hiện", tone: "info", icon: "repeat" },
-          { label: "Rep tốt", value: result.good_reps, desc: "Form ổn", tone: "success", icon: "check_circle" },
-          { label: "Cần chú ý", value: result.serious_reps, desc: "Lỗi nặng", tone: "warning", icon: "warning" },
-          { label: "Điểm kỹ thuật", value: `${Math.round(result.overall_score_pct || 0)}/100`, desc: "Tổng quan", tone: "primary", icon: "analytics" },
-        ].map((m, i) => (
-          <div key={i} className="glass-panel p-5 rounded-xl border border-white/10 flex flex-col gap-1 hover:border-white/20 transition-colors">
-            <span className="text-sm font-bold text-on-surface-variant flex items-center gap-1">
-              <span className={`material-symbols-outlined text-[16px] text-${m.tone}`}>{m.icon}</span> {m.label}
-            </span>
-            <span className={`text-2xl font-bold text-${m.tone}`}>{m.value}</span>
-            <span className="text-xs text-on-surface-variant mt-1">{m.desc}</span>
-          </div>
-        ))}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Metric label="Tổng rep" value={result.student_reps ?? reps.length ?? 0} />
+        <Metric label="Rep tốt" value={result.good_reps ?? 0} />
+        <Metric label="Cần chú ý" value={attentionReps} />
+        <Metric label="Lỗi nặng" value={result.serious_reps ?? 0} />
       </div>
 
-      {/* Main Errors */}
-      <div className="glass-panel p-6 rounded-xl border border-white/10">
-        <h3 className="text-lg font-bold mb-4">Lỗi cần sửa trước</h3>
-        {result.main_errors && result.main_errors.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {result.main_errors.map((err: PushupMainError, idx: number) => (
-              <div key={idx} className="bg-surface-container/30 border border-white/5 rounded-xl p-5 flex flex-col gap-3">
-                <div className="flex justify-between items-start">
-                  <h4 className="font-bold text-[15px]">{err.label || err.name}</h4>
-                  <span
-                    className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${
-                      err.severity === "high"
-                        ? "bg-error/20 text-error"
-                        : err.severity === "medium"
-                        ? "bg-warning/20 text-warning"
-                        : "bg-surface-variant text-on-surface-variant"
-                    }`}
-                  >
-                    {err.severity}
+      <div className="rounded-3xl border border-outline-variant bg-white p-6 shadow-sm">
+        <h3 className="text-xl font-bold">Lỗi cần sửa trước</h3>
+        {result.main_errors?.length ? (
+          <div className="mt-5 grid gap-4 md:grid-cols-2">
+            {result.main_errors.map((err: PushupMainError, index: number) => (
+              <div key={`${err.label || err.name}-${index}`} className="rounded-2xl border border-outline-variant bg-surface-container-low p-5">
+                <div className="flex items-start justify-between gap-4">
+                  <h4 className="font-bold text-on-surface">{err.label || err.name || "Lỗi kỹ thuật"}</h4>
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${toneClass(err.severity)}`}>
+                    {err.severity || "info"}
                   </span>
                 </div>
-                <span className="text-sm text-on-surface-variant">{err.count} lần xuất hiện</span>
-                <div className="mt-1">
-                  <span className="text-xs font-bold text-on-surface-variant uppercase">Lỗi đang gặp</span>
-                  <p className="text-sm mt-1">{err.detail || err.label || err.name}</p>
-                </div>
-                <div className="mt-1">
-                  <span className="text-xs font-bold text-on-surface-variant uppercase">Cách sửa</span>
-                  <p className="text-sm text-primary mt-1">{err.guidance}</p>
-                </div>
+                <p className="mt-3 text-sm text-on-surface-variant">{err.count ?? 0} lần xuất hiện</p>
+                {err.detail && <p className="mt-3 text-sm text-on-surface">{err.detail}</p>}
+                {err.guidance && <p className="mt-3 text-sm font-semibold text-primary">{err.guidance}</p>}
               </div>
             ))}
           </div>
         ) : (
-          <div className="flex items-center gap-3 p-4 bg-success/10 border border-success/20 rounded-lg text-success">
-            <span className="material-symbols-outlined">check_circle</span>
-            <span className="font-bold">Form đang ổn. Chưa phát hiện lỗi kỹ thuật nghiêm trọng.</span>
+          <div className="mt-5 rounded-2xl bg-primary-container p-4 font-semibold text-on-primary-container">
+            Chưa phát hiện lỗi kỹ thuật nghiêm trọng.
           </div>
         )}
       </div>
 
-      {/* Rep Timeline */}
-      <div className="glass-panel p-6 rounded-xl border border-white/10">
-        <h3 className="text-lg font-bold mb-1">Timeline từng rep</h3>
-        <p className="text-sm text-on-surface-variant mb-4">Scan nhanh trạng thái của toàn bộ set.</p>
-        <div className="flex gap-3 overflow-x-auto pb-4 custom-scrollbar">
-          {result.rep_results &&
-            result.rep_results.map((rep: PushupRepResult, idx: number) => (
-              <div key={idx} className="min-w-[140px] bg-surface-container/30 border border-white/5 rounded-xl p-4 flex flex-col gap-1.5 shrink-0">
-                <span className="text-xs font-bold text-on-surface-variant">Rep {rep.rep_num}</span>
-                <span className="text-xl font-bold text-primary">{Math.round(rep.score_pct)}%</span>
-                <span
-                  className={`self-start px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                    rep.status_tone === "good"
-                      ? "bg-success/20 text-success"
-                      : rep.status_tone === "warning"
-                      ? "bg-warning/20 text-warning"
-                      : "bg-error/20 text-error"
-                  }`}
-                >
-                  {rep.status}
+      {result.coach_feedback && (
+        <div className="rounded-3xl border border-outline-variant bg-white p-6 shadow-sm">
+          <h3 className="text-xl font-bold">Coach nhận xét</h3>
+          <p className="mt-4 whitespace-pre-line leading-7 text-on-surface-variant">{result.coach_feedback}</p>
+        </div>
+      )}
+
+      <div className="rounded-3xl border border-outline-variant bg-white p-6 shadow-sm">
+        <h3 className="text-xl font-bold">Timeline từng rep</h3>
+        <div className="mt-5 flex gap-3 overflow-x-auto pb-2">
+          {reps.length ? (
+            reps.map((rep) => (
+              <div key={rep.rep_num} className="min-w-36 rounded-2xl border border-outline-variant bg-surface-container-low p-4">
+                <div className="text-sm font-semibold text-on-surface-variant">Rep {rep.rep_num}</div>
+                <div className="mt-2 text-2xl font-bold text-primary">{Math.round(rep.score_pct || 0)}%</div>
+                <span className={`mt-3 inline-flex rounded-full px-3 py-1 text-xs font-semibold ${toneClass(rep.status_tone)}`}>
+                  {rep.status || "Đã phân tích"}
                 </span>
-                <span className="text-xs text-on-surface-variant truncate mt-1" title={rep.primary_error}>
-                  {rep.primary_error}
-                </span>
+                {rep.primary_error && <p className="mt-3 truncate text-sm text-on-surface-variant">{rep.primary_error}</p>}
               </div>
-            ))}
+            ))
+          ) : (
+            <p className="text-on-surface-variant">Không có dữ liệu từng rep.</p>
+          )}
         </div>
       </div>
 
-      {/* Detailed Reps */}
-      <div className="flex flex-col gap-4">
-        <h3 className="text-lg font-bold">Chi tiết từng rep</h3>
-        {result.rep_results &&
-          result.rep_results.map((rep: PushupRepResult, idx: number) => (
-            <div key={idx} className="glass-panel p-6 rounded-xl border border-white/10 flex flex-col gap-5">
-              <div className="flex justify-between items-center flex-wrap gap-2">
-                <div className="flex items-center gap-3">
+      {reps.length > 0 && (
+        <div className="space-y-4">
+          <h3 className="text-xl font-bold">Chi tiết từng rep</h3>
+          {reps.map((rep: PushupRepResult) => (
+            <div key={rep.rep_num} className="rounded-3xl border border-outline-variant bg-white p-6 shadow-sm">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
                   <h4 className="text-xl font-bold">Rep {rep.rep_num}</h4>
-                  <span
-                    className={`px-2.5 py-1 rounded-md text-xs font-bold uppercase ${
-                      rep.status_tone === "good"
-                        ? "bg-success/20 text-success"
-                        : rep.status_tone === "warning"
-                        ? "bg-warning/20 text-warning"
-                        : "bg-error/20 text-error"
-                    }`}
-                  >
-                    {rep.status}
-                  </span>
+                  <p className="mt-1 text-on-surface-variant">{rep.primary_error || "Không có lỗi chính."}</p>
                 </div>
-                <span className="text-3xl font-bold text-primary">{Math.round(rep.score_pct)}%</span>
+                <div className="text-3xl font-bold text-primary">{Math.round(rep.score_pct || 0)}%</div>
               </div>
 
-              <div className="bg-surface-container/30 border border-white/5 rounded-xl p-4">
-                <span className="text-xs font-bold text-on-surface-variant uppercase">Lỗi chính</span>
-                <p className="font-bold mt-1 text-on-surface">{rep.primary_error}</p>
-              </div>
-
-              {rep.student_frame_path ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="flex flex-col gap-2">
-                    <span className="font-bold text-sm">Video của bạn</span>
-                    <div className="aspect-[4/3] bg-surface-container rounded-xl overflow-hidden border border-white/5 relative">
-                      <img
-                        src={artifactSrc(rep.student_frame_path)}
-                        className="w-full h-full object-contain"
-                        alt={`Rep ${rep.rep_num} student`}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <span className="font-bold text-sm">Mẫu chuẩn</span>
-                    <div className="aspect-[4/3] bg-surface-container rounded-xl overflow-hidden border border-white/5 relative">
-                      <img
-                        src={artifactSrc(rep.expert_frame_path)}
-                        className="w-full h-full object-contain"
-                        alt={`Rep ${rep.rep_num} expert`}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center p-8 bg-surface-container/30 border border-white/5 rounded-xl text-on-surface-variant">
-                  <span className="material-symbols-outlined text-4xl mb-2">image_not_supported</span>
-                  <span className="font-bold">Chưa có ảnh minh họa</span>
-                  <span className="text-sm">Rep này không có frame so sánh được lưu.</span>
+              {(rep.student_frame_path || rep.expert_frame_path) && (
+                <div className="mt-5 grid gap-4 md:grid-cols-2">
+                  <Frame title="Video của bạn" src={artifactSrc(rep.student_frame_path)} />
+                  <Frame title="Mẫu chuẩn" src={artifactSrc(rep.expert_frame_path)} />
                 </div>
               )}
 
-              <div className="bg-surface-container/30 border border-white/5 rounded-xl p-4">
-                <span className="font-bold text-sm">Coach nhận xét</span>
-                <p className="mt-2 text-sm whitespace-pre-line leading-relaxed text-on-surface">{rep.rule_feedback}</p>
-              </div>
-
-              <div className="bg-surface-container/30 border border-white/5 rounded-xl p-4">
-                <span className="text-xs font-bold text-on-surface-variant uppercase mb-2 block">Chi tiết kỹ thuật</span>
-                <div className="flex gap-2">
-                  <span className="bg-surface-variant text-on-surface-variant px-2.5 py-1 rounded text-xs font-bold">
-                    Rule {Math.round(rep.rule_score_pct || 0)}%
-                  </span>
-                  <span className="bg-surface-variant text-on-surface-variant px-2.5 py-1 rounded text-xs font-bold">
-                    DTW {Math.round(rep.dtw_score_pct || 0)}%
-                  </span>
+              {rep.rule_feedback && (
+                <div className="mt-5 rounded-2xl bg-surface-container-low p-4">
+                  <p className="font-semibold">Gợi ý sửa</p>
+                  <p className="mt-2 whitespace-pre-line text-sm leading-6 text-on-surface-variant">{rep.rule_feedback}</p>
                 </div>
-              </div>
+              )}
             </div>
           ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: number | string }) {
+  return (
+    <div className="rounded-2xl border border-outline-variant bg-white p-5 shadow-sm">
+      <div className="text-sm font-semibold text-on-surface-variant">{label}</div>
+      <div className="mt-2 text-3xl font-bold text-on-surface">{value}</div>
+    </div>
+  );
+}
+
+function Frame({ title, src }: { title: string; src: string }) {
+  return (
+    <div>
+      <p className="mb-2 font-semibold">{title}</p>
+      <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-surface-container">
+        {src ? <img src={src} className="h-full w-full object-contain" alt={title} /> : <div className="flex h-full items-center justify-center text-sm text-on-surface-variant">Không có ảnh</div>}
       </div>
     </div>
   );

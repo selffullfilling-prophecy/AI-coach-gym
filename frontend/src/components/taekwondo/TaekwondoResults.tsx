@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { AnalysisResult, TaekwondoMomentResult } from "@/types/analysis";
 
 type TaekwondoResultsProps = {
@@ -44,21 +44,19 @@ export function TaekwondoResults({ result: initialResult, setFile, jobId }: Taek
         target_pct: pct,
       }));
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to update moments.");
+      setError(err instanceof Error ? err.message : "Không tải lại được khoảnh khắc.");
     } finally {
       setIsLoadingMoments(false);
     }
   }, [jobId]);
 
-  const handleSliderChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const newPct = parseInt(e.target.value);
+  const handleSliderChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const newPct = parseInt(event.target.value);
     setTargetPct(newPct);
-    // Debounce: wait 400 ms after the user stops dragging before fetching.
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => fetchMoments(newPct), 400);
   };
 
-  // Still keep commit handlers as a safety net for immediate fire on release.
   const handleSliderCommit = () => {
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
@@ -67,152 +65,119 @@ export function TaekwondoResults({ result: initialResult, setFile, jobId }: Taek
     fetchMoments(targetPct);
   };
 
-
   return (
-    <div className="flex flex-col gap-6">
-      {/* Taekwondo Results */}
-      <div className="glass-panel p-8 rounded-xl border border-white/10 bg-gradient-to-br from-surface-container/50 to-primary/10">
-        <span className="bg-success/20 text-success px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-4 inline-block">
-          Kết quả phân tích
-        </span>
-        <h2 className="text-5xl font-bold text-primary mb-2">
-          {Math.round(result.overall_similarity_pct || 0)}%
-        </h2>
-        <p className="text-on-surface-variant max-w-2xl text-lg leading-relaxed">{result.summary}</p>
-        <div className="mt-6 flex gap-4">
+    <section className="space-y-6">
+      <div className="rounded-3xl border border-outline-variant bg-white p-6 shadow-sm md:p-8">
+        <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+          <div>
+            <span className="text-sm font-semibold text-primary">Kết quả phân tích</span>
+            <h2 className="mt-3 text-5xl font-bold text-on-surface">
+              {Math.round(result.overall_similarity_pct || 0)}%
+            </h2>
+            <p className="mt-3 max-w-2xl text-on-surface-variant">
+              {result.summary || "Video đã được so sánh với mẫu. Xem các khoảnh khắc bên dưới để biết đoạn lệch nhiều."}
+            </p>
+          </div>
           <button
             onClick={() => setFile(null)}
-            className="px-6 py-2.5 font-bold rounded-lg border border-primary/50 text-primary hover:bg-primary/10 transition-colors flex items-center gap-2"
+            className="rounded-xl border border-outline-variant px-5 py-3 font-semibold text-on-surface hover:border-primary hover:text-primary"
           >
-            <span className="material-symbols-outlined text-[18px]">refresh</span> Phân tích video khác
+            Phân tích video khác
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {[
-          {
-            label: "Độ tương đồng tổng thể",
-            value: `${Math.round(result.overall_similarity_pct || 0)}%`,
-            desc: "So với video mẫu cố định",
-            tone: "success",
-            icon: "compare",
-          },
-          {
-            label: "JS trung bình",
-            value: (result.avg_js_distance || 0).toFixed(2),
-            desc: "Độ lệch phân phối góc khớp",
-            tone: "info",
-            icon: "analytics",
-          },
-        ].map((m, i) => (
-          <div key={i} className="glass-panel p-5 rounded-xl border border-white/10 flex flex-col gap-1 hover:border-white/20 transition-colors">
-            <span className="text-sm font-bold text-on-surface-variant flex items-center gap-1">
-              <span className={`material-symbols-outlined text-[16px] text-${m.tone}`}>{m.icon}</span> {m.label}
-            </span>
-            <span className={`text-2xl font-bold text-${m.tone}`}>{m.value}</span>
-            <span className="text-xs text-on-surface-variant mt-1">{m.desc}</span>
-          </div>
-        ))}
+      <div className="grid gap-4 md:grid-cols-2">
+        <Metric label="Độ tương đồng" value={`${Math.round(result.overall_similarity_pct || 0)}%`} />
+        <Metric label="Độ lệch JS trung bình" value={(result.avg_js_distance || 0).toFixed(2)} />
       </div>
 
-      <div className="glass-panel p-6 rounded-xl border border-white/10">
-        <h3 className="text-lg font-bold mb-1">Coach nhận xét</h3>
-        <p className="text-sm text-on-surface-variant mb-4">
-          Nhận xét này được tạo từ số liệu tổng thể và các khớp lệch nhiều nhất.
-        </p>
-        <div className="bg-surface-container/30 border border-white/5 rounded-xl p-5">
-          <p className="whitespace-pre-line leading-relaxed text-on-surface text-sm">{result.coach_feedback}</p>
+      {result.coach_feedback && (
+        <div className="rounded-3xl border border-outline-variant bg-white p-6 shadow-sm">
+          <h3 className="text-xl font-bold">Coach nhận xét</h3>
+          <p className="mt-4 whitespace-pre-line leading-7 text-on-surface-variant">{result.coach_feedback}</p>
         </div>
-      </div>
+      )}
 
-      <div className="glass-panel p-6 rounded-xl border border-white/10 relative">
-        <div className="mb-6">
-          <h3 className="text-lg font-bold mb-1">Phân tích Khoảnh khắc theo Độ lệch Tổng thể</h3>
-          <p className="text-sm text-on-surface-variant">
-            Chọn mức độ lệch mục tiêu để xem 3 khoảnh khắc đại diện theo từng đoạn của bài.
-          </p>
-        </div>
-
-        {/* Timeline Slider */}
-        <div className="mb-8 flex flex-col gap-3">
-          <div className="flex justify-between items-center">
-            <span className="font-bold text-[0.94rem]">Mức độ lệch mục tiêu</span>
-            <span className="bg-info/20 text-info px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
-              {targetPct}%
-            </span>
+      <div className="rounded-3xl border border-outline-variant bg-white p-6 shadow-sm">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h3 className="text-xl font-bold">Khoảnh khắc lệch kỹ thuật</h3>
+            <p className="mt-2 text-on-surface-variant">
+              Chọn mức lệch mục tiêu để xem các frame đại diện.
+            </p>
           </div>
-          <input
-            type="range"
-            min="5"
-            max="50"
-            step="1"
-            value={targetPct}
-            onChange={handleSliderChange}
-            onMouseUp={handleSliderCommit}
-            onTouchEnd={handleSliderCommit}
-            onKeyUp={handleSliderCommit}
-            disabled={isLoadingMoments}
-            className="w-full h-2 bg-surface-container rounded-lg appearance-none cursor-pointer accent-primary"
-          />
-          {isLoadingMoments && (
-            <span className="text-xs text-on-surface-variant flex items-center gap-2 mt-1">
-              <span className="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
-              Đang tải lại các khoảnh khắc theo mức lệch mới...
-            </span>
-          )}
-          {error && (
-            <span className="text-xs text-error flex items-center gap-1 mt-1">
-              <span className="material-symbols-outlined text-[14px]">error</span>
-              {error}
-            </span>
-          )}
+          <span className="rounded-full bg-secondary-container px-4 py-2 font-bold text-on-secondary-container">
+            {targetPct}%
+          </span>
         </div>
 
-        <div className={`flex flex-col gap-5 transition-opacity duration-300 ${isLoadingMoments ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
-          {result.moment_results &&
-            result.moment_results.map((moment: TaekwondoMomentResult, idx: number) => (
-              <div key={idx} className="bg-surface-container/30 border border-white/5 rounded-xl p-5 flex flex-col gap-4">
-                <div className="flex justify-between items-center flex-wrap gap-2">
-                  <h4 className="font-bold text-[16px]">{moment.label || moment.description}</h4>
-                  <span className="bg-warning/20 text-warning px-2.5 py-1 rounded-md text-xs font-bold uppercase">
-                    Lệch {momentErrorPct(moment)}%
-                  </span>
-                </div>
-                <span className="text-xs text-on-surface-variant font-mono">
-                  Frame đồng bộ {moment.synced_frame_idx} · Mẫu gốc {moment.sample_source_frame} · Học viên gốc {moment.practice_source_frame}
-                </span>
+        <input
+          type="range"
+          min="5"
+          max="50"
+          step="1"
+          value={targetPct}
+          onChange={handleSliderChange}
+          onMouseUp={handleSliderCommit}
+          onTouchEnd={handleSliderCommit}
+          onKeyUp={handleSliderCommit}
+          disabled={isLoadingMoments}
+          className="mt-6 h-3 w-full cursor-pointer accent-primary"
+        />
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
-                  <div className="flex flex-col gap-2">
-                    <span className="font-bold text-sm">Mẫu (frame gốc {moment.sample_source_frame})</span>
-                    <div className="aspect-[4/3] bg-surface-container rounded-xl overflow-hidden border border-white/5 relative">
-                      <img
-                        src={artifactSrc(moment.sample_frame_path)}
-                        className="w-full h-full object-contain"
-                        alt="Sample frame"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <span className="font-bold text-sm">Thực hiện (frame gốc {moment.practice_source_frame})</span>
-                    <div className="aspect-[4/3] bg-surface-container rounded-xl overflow-hidden border border-white/5 relative">
-                      <img
-                        src={artifactSrc(moment.practice_frame_path)}
-                        className="w-full h-full object-contain"
-                        alt="Practice frame"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          {(!result.moment_results || result.moment_results.length === 0) && (
-            <div className="text-center p-8 text-on-surface-variant border border-dashed border-white/10 rounded-xl">
-              Không có dữ liệu khoảnh khắc nào.
+        {isLoadingMoments && <p className="mt-3 text-sm text-on-surface-variant">Đang tải lại khoảnh khắc...</p>}
+        {error && <p className="mt-3 text-sm text-error">{error}</p>}
+
+        <div className={`mt-6 space-y-4 ${isLoadingMoments ? "opacity-50" : ""}`}>
+          {result.moment_results?.length ? (
+            result.moment_results.map((moment, index) => <MomentCard key={index} moment={moment} />)
+          ) : (
+            <div className="rounded-2xl border border-dashed border-outline p-8 text-center text-on-surface-variant">
+              Không có dữ liệu khoảnh khắc.
             </div>
           )}
         </div>
+      </div>
+    </section>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-outline-variant bg-white p-5 shadow-sm">
+      <div className="text-sm font-semibold text-on-surface-variant">{label}</div>
+      <div className="mt-2 text-3xl font-bold text-on-surface">{value}</div>
+    </div>
+  );
+}
+
+function MomentCard({ moment }: { moment: TaekwondoMomentResult }) {
+  return (
+    <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h4 className="font-bold text-on-surface">{moment.label || moment.description || "Khoảnh khắc"}</h4>
+        <span className="rounded-full bg-warning/15 px-3 py-1 text-sm font-semibold text-amber-700">
+          Lệch {momentErrorPct(moment)}%
+        </span>
+      </div>
+      <p className="mt-2 text-sm text-on-surface-variant">
+        Frame đồng bộ {moment.synced_frame_idx ?? "-"} · Mẫu {moment.sample_source_frame ?? "-"} · Video của bạn {moment.practice_source_frame ?? "-"}
+      </p>
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        <Frame title="Mẫu chuẩn" src={artifactSrc(moment.sample_frame_path)} />
+        <Frame title="Video của bạn" src={artifactSrc(moment.practice_frame_path)} />
+      </div>
+    </div>
+  );
+}
+
+function Frame({ title, src }: { title: string; src: string }) {
+  return (
+    <div>
+      <p className="mb-2 font-semibold">{title}</p>
+      <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-white">
+        {src ? <img src={src} className="h-full w-full object-contain" alt={title} /> : <div className="flex h-full items-center justify-center text-sm text-on-surface-variant">Không có ảnh</div>}
       </div>
     </div>
   );

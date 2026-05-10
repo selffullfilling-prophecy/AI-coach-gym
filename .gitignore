@@ -47,7 +47,9 @@ htmlcov/
 
 # --- Dữ liệu & Media ---
 data/tests/
+data/processed/taekwondo/
 uploaded_files/
+uploads/
 analysis_artifacts/
 *.zip
 *.tar.gz

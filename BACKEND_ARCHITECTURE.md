@@ -182,31 +182,25 @@ Logic chuan hoa artifact URL nam trong backend va frontend client de giao dien c
 
 ## Core Bai Tap Hien Tai
 
-Core push-up da duoc dua vao trong backend app:
+Core push-up va Taekwondo da duoc dua vao trong backend app:
 
 ```text
 app/exercises/push_up/
+app/exercises/taekwondo/
 ```
 
-Backend va frontend hien goi push-up qua namespace moi:
+Backend hien goi cac analyzer qua namespace `app.exercises`:
 
 ```text
 app.exercises.push_up
-```
-
-Package cu `push_up/` van duoc giu lai nhu mot compatibility layer de cac import cu chua bi vo ngay.
-
-Taekwondo hien van nam o package rieng:
-
-```text
-taekwondo/
+app.exercises.taekwondo
 ```
 
 Trong `app/services/analysis_jobs.py`, backend lazy import cac ham:
 
 - `app.exercises.push_up.analysis_service.analyze_pushup`
-- `taekwondo.analysis_service.analyze_taekwondo`
-- `taekwondo.analysis_service.render_taekwondo_moments`
+- `app.exercises.taekwondo.analysis_service.analyze_taekwondo`
+- `app.exercises.taekwondo.analysis_service.render_taekwondo_moments`
 
 Lazy import giup frontend/backend khoi dong nhe hon va chi nap cac dependency nang nhu OpenCV/MediaPipe khi that su can phan tich.
 
@@ -253,15 +247,12 @@ Loi ich:
 - De viet test theo tung bai tap.
 - De thay doi API ma khong phai sua nhieu import rai rac.
 
-Nen di chuyen theo tung buoc:
+Huong refactor tiep theo:
 
 1. Tao interface chung cho bai tap, vi du `ExerciseAnalyzer`.
 2. Tao `app/exercises/registry.py` de map `exercise_id` sang analyzer.
-3. Push-up da duoc move vao `app/exercises/push_up/`.
-4. Package `push_up/` cu dang dong vai tro compatibility wrapper.
-5. Move taekwondo vao `app/exercises/taekwondo/`.
-6. Cap nhat test va API de chi goi qua registry.
-7. Xoa wrapper cu khi khong con import nao dung package cu.
+3. Cap nhat test va API de chi goi qua registry.
+4. Giu cache/artifact runtime ngoai git.
 
 Khong nen move tat ca cung luc neu chua co test day du, vi core video/pose thuong co nhieu dependency va path artifact de gay loi.
 

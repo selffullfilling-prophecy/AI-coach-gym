@@ -9,17 +9,18 @@ import time
 import urllib.request
 import logging
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "taekwondo"))
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE not in sys.path:
+    sys.path.insert(0, BASE)
 
 import numpy as np
 import pandas as pd
-from video_processor import compare_angles, get_video_metadata, process_video, recommend_target_frames
+from app.exercises.taekwondo.video_processor import compare_angles, get_video_metadata, process_video, recommend_target_frames
 
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TAEKWONDO_DIR = os.path.join(BASE, "taekwondo")
+TAEKWONDO_DIR = os.path.join(BASE, "app", "exercises", "taekwondo")
 TEMPLATE_VIDEO = os.path.join(BASE, "data", "templates", "video_vo_su.mp4")
 PRACTICE_VIDEO = os.path.join(BASE, "data", "tests", "video_mon_sinh.mp4")
-BENCHMARK_DIR = os.path.join(TAEKWONDO_DIR, "cache", "benchmark")
+BENCHMARK_DIR = os.path.join(BASE, "data", "processed", "taekwondo", "benchmark")
 LOG_FILE = os.path.join(os.path.dirname(__file__), "benchmark_models.log")
 
 PRACTICE_MAX_ANALYSIS_FPS = 12.0

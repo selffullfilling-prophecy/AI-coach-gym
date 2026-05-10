@@ -1,7 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useLanguage } from "@/lib/i18n";
 
 declare global {
   interface Window {
@@ -23,8 +25,10 @@ declare global {
 }
 
 export function GoogleSignInButton() {
+  const router = useRouter();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { loginWithGoogle } = useAuth();
+  const { t } = useLanguage();
   const [error, setError] = useState("");
   const [isGoogleReady, setIsGoogleReady] = useState(false);
   const [hasRenderedButton, setHasRenderedButton] = useState(false);
@@ -40,7 +44,7 @@ export function GoogleSignInButton() {
     const timeoutId = window.setTimeout(() => {
       if (!window.google) {
         setDidScriptTimeout(true);
-        setError("Không tải được Google Identity Services script. Sẽ dùng luồng Google redirect thay thế.");
+        setError(t.auth.googleScriptFallback);
       }
     }, 4000);
 
@@ -48,8 +52,10 @@ export function GoogleSignInButton() {
       try {
         setError("");
         await loginWithGoogle(response.credential);
+        router.replace("/analysis");
+        router.refresh();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Không thể đăng nhập bằng Google.");
+        setError(err instanceof Error ? err.message : t.auth.googleLoginFailed);
       }
     };
 
@@ -85,15 +91,15 @@ export function GoogleSignInButton() {
     script.async = true;
     script.defer = true;
     script.onload = render;
-    script.onerror = () => setError("Không tải được Google Identity Services.");
+    script.onerror = () => setError(t.auth.googleScriptFailed);
     document.head.appendChild(script);
     return () => window.clearTimeout(timeoutId);
-  }, [clientId, loginWithGoogle]);
+  }, [clientId, loginWithGoogle, router, t]);
 
   if (!clientId) {
     return (
-      <p className="rounded border border-white/10 bg-surface-container px-4 py-3 text-sm text-on-surface-variant">
-        Google login chưa được cấu hình. Thêm `NEXT_PUBLIC_GOOGLE_CLIENT_ID` để bật tính năng này.
+      <p className="rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3 text-sm text-on-surface-variant">
+        {t.auth.googleMissingConfig}
       </p>
     );
   }
@@ -107,10 +113,10 @@ export function GoogleSignInButton() {
     setError("");
     window.google.accounts.id.prompt((notification) => {
       if (notification.isNotDisplayed()) {
-        setError(`Google không hiển thị được prompt: ${notification.getNotDisplayedReason()}`);
+        setError(`${t.auth.googlePromptNotDisplayed}: ${notification.getNotDisplayedReason()}`);
       }
       if (notification.isSkippedMoment()) {
-        setError(`Google prompt bị bỏ qua: ${notification.getSkippedReason()}`);
+        setError(`${t.auth.googlePromptSkipped}: ${notification.getSkippedReason()}`);
       }
     });
   };
@@ -118,7 +124,7 @@ export function GoogleSignInButton() {
   const startRedirectLogin = () => {
     try {
       if (!clientId) {
-        setError("Thiếu NEXT_PUBLIC_GOOGLE_CLIENT_ID.");
+        setError(t.auth.googleMissingClientId);
         return;
       }
 
@@ -130,7 +136,7 @@ export function GoogleSignInButton() {
       window.location.assign(redirectUrl);
     } catch (err) {
       setIsRedirecting(false);
-      setError(err instanceof Error ? err.message : "Không thể mở Google login.");
+      setError(err instanceof Error ? err.message : t.auth.googleOpenFailed);
     }
   };
 
@@ -146,16 +152,16 @@ export function GoogleSignInButton() {
           onClick={isGoogleReady ? openGooglePrompt : startRedirectLogin}
           aria-busy={isRedirecting}
           disabled={isRedirecting}
-          className="flex w-full items-center justify-center gap-3 rounded border border-white/10 bg-white px-5 py-3 font-data text-label-caps text-[#1f1f1f] transition-colors hover:bg-slate-100 disabled:cursor-wait disabled:opacity-70"
+          className="flex w-full items-center justify-center gap-3 rounded-xl border border-outline-variant bg-white px-5 py-3 font-semibold text-on-surface hover:bg-surface-container-low disabled:cursor-wait disabled:opacity-70"
         >
           <span className="text-lg font-bold text-[#4285f4]">G</span>
           {isRedirecting
-            ? "OPENING GOOGLE..."
+            ? t.auth.googleOpening
             : isGoogleReady
-              ? "CONTINUE WITH GOOGLE"
+              ? t.auth.googleContinue
               : didScriptTimeout
-                ? "OPEN GOOGLE LOGIN"
-                : "CONTINUE WITH GOOGLE"}
+                ? t.auth.googleOpenLogin
+                : t.auth.googleContinue}
         </button>
       )}
 
@@ -166,7 +172,7 @@ export function GoogleSignInButton() {
           onClick={startRedirectLogin}
           className="text-left text-xs text-on-surface-variant underline decoration-dotted underline-offset-4 hover:text-primary"
         >
-          Google script không tải được. Bấm vào đây để mở trang đăng nhập Google bằng redirect.
+          {t.auth.googleRedirectFallback}
         </button>
       )}
     </div>

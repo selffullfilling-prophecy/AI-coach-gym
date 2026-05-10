@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { useLanguage } from "@/lib/i18n";
 
 export default function GoogleCallbackPage() {
   const router = useRouter();
   const { loginWithGoogleAccessToken } = useAuth();
-  const [message, setMessage] = useState("Đang xác thực Google...");
+  const { t } = useLanguage();
+  const [message, setMessage] = useState<string>(t.auth.googleVerifying);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -23,40 +25,41 @@ export default function GoogleCallbackPage() {
     window.sessionStorage.removeItem("aicoaching.google_oauth_state");
 
     if (params.get("error")) {
-      fail(params.get("error_description") || params.get("error") || "Google login bị hủy.");
+      fail(params.get("error_description") || params.get("error") || t.auth.googleCanceled);
       return;
     }
 
     if (!accessToken) {
-      fail("Google không trả access token.");
+      fail(t.auth.googleNoAccessToken);
       return;
     }
 
     if (!expectedState || returnedState !== expectedState) {
-      fail("OAuth state không hợp lệ. Hãy thử đăng nhập lại.");
+      fail(t.auth.googleInvalidState);
       return;
     }
 
     loginWithGoogleAccessToken(accessToken)
       .then(() => {
-        setMessage("Đăng nhập Google thành công. Đang chuyển trang...");
+        setMessage(t.auth.googleSuccess);
         router.replace("/analysis");
+        router.refresh();
       })
       .catch((err) => {
-        fail(err instanceof Error ? err.message : "Không thể xác thực Google token.");
+        fail(err instanceof Error ? err.message : t.auth.googleTokenFailed);
       });
-  }, [loginWithGoogleAccessToken, router]);
+  }, [loginWithGoogleAccessToken, router, t]);
 
   return (
-    <main className="min-h-screen bg-background px-margin-mobile py-24 text-on-surface md:px-margin-desktop">
-      <section className="mx-auto max-w-xl rounded-xl border border-white/10 bg-surface-container-lowest p-8">
-        <Link href="/" className="font-display text-2xl text-primary">AICoaching</Link>
-        <h1 className="mt-8 font-display text-headline-lg-mobile md:text-headline-lg">Google login</h1>
+    <main className="min-h-screen bg-background px-5 py-24 text-on-surface">
+      <section className="mx-auto max-w-xl rounded-3xl border border-outline-variant bg-white p-8 shadow-sm">
+        <Link href="/" className="font-bold text-primary">{t.common.appName}</Link>
+        <h1 className="mt-8 text-3xl font-bold">Google login</h1>
         {error ? (
           <>
-            <p className="mt-4 rounded border border-error/40 bg-error/10 p-4 text-error">{error}</p>
-            <Link href="/login" className="mt-6 inline-flex rounded bg-primary px-5 py-3 font-data text-label-caps text-on-primary">
-              BACK TO LOGIN
+            <p className="mt-4 rounded-xl border border-error/30 bg-error-container p-4 text-on-error-container">{error}</p>
+            <Link href="/login" className="mt-6 inline-flex rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground">
+              {t.auth.backToLogin}
             </Link>
           </>
         ) : (

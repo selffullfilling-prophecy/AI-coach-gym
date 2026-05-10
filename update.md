@@ -7,11 +7,11 @@ Ngay ra soat: 2026-05-09
 Source hien tai la ung dung Python cho AI Coach Gym, gom:
 
 - Frontend/web app bang Reflex trong `reflex_frontend/`.
-- Core phan tich hit dat trong `push_up/`.
-- Core phan tich Taekwondo trong `taekwondo/`.
+- Core phan tich hit dat trong `app/exercises/push_up/`.
+- Core phan tich Taekwondo trong `app/exercises/taekwondo/`.
 - SQLite auth/template/exercise registry qua `data/app.db` runtime.
 - Scripts ho tro batch test, AI prompt logging va setup hook trong `scripts/`.
-- Media/model/cache/artifact nam trong `assets/`, `data/`, `taekwondo/cache/`, `analysis_artifacts/`.
+- Media/model/cache/artifact nam trong `assets/`, `data/`, cache bai tap va `analysis_artifacts/`.
 
 Kien truc hien chay duoc, nhung source dang bi tron nhieu lop trach nhiem: UI, state, upload, database, xu ly video, scoring, LLM feedback va artifact handling nam kha gan nhau. Neu muon scale them bai tap, them API, them worker xu ly video, hoac tach frontend/backend thi nen refactor theo cac muc duoi day.
 
@@ -23,10 +23,10 @@ Nen de repo chi chua source, config, test va asset mau that su can version. Cac 
 
 Can xem lai:
 
-- `taekwondo/cache/v6/...` va `taekwondo/.cache/v4/...` dang duoc track trong git.
+- Cache bai tap nen nam duoi `data/processed/` va khong track trong git.
 - `data/processed/*.pkl` la cache binary co the tao lai tu video mau.
 - `assets/templates/admin/*.mp4` va `data/templates/admin/*.mp4` dang duplicate cung mot video admin.
-- Root co `pose_landmarker.task` va `taekwondo/pose_landmarker.task`, nen chi giu mot ban canonical.
+- Model MediaPipe nen chi giu mot ban canonical trong package bai tap can dung.
 - `src/` hien chi con `__pycache__`, nen xoa khoi repo/workspace neu khong dung.
 - `analysis_artifacts/`, `.web/`, `.venv/`, `.states/` dung la runtime/generated, khong nen dua vao luong source.
 
@@ -258,7 +258,7 @@ Luu y khi chuyen sang FastAPI:
 
 ### Giai doan 1: Don dep va on dinh
 
-- Xoa/di chuyen `test.py`, `taekwondo/tmp.py`, pycache trong `src/`.
+- Xoa/di chuyen test/script legacy va pycache runtime.
 - Sua README link `docs/README.md`.
 - Dua cache/artifact ra runtime ignored.
 - Giam duplicate model/video template.

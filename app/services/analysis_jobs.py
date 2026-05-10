@@ -89,13 +89,14 @@ class AnalysisJobStore:
         if not snapshot_relpath:
             raise ValueError("Taekwondo analysis snapshot is missing.")
 
-        from taekwondo.analysis_service import render_taekwondo_moments
+        from app.exercises.taekwondo.analysis_service import render_taekwondo_moments
 
         settings = get_settings()
         payload = render_taekwondo_moments(
             snapshot_path=snapshot_relpath,
             upload_root=settings.upload_dir,
             target_pct=target_pct,
+            language=str((job.result or {}).get("language") or job.options.get("language") or "vi"),
         )
 
         with self._lock:
@@ -134,11 +135,16 @@ class AnalysisJobStore:
                     save_artifacts=bool(job.options.get("save_artifacts", True)),
                     enable_vlm_feedback=bool(job.options.get("enable_vlm_feedback", False)),
                     template_id=job.options.get("template_id"),
+                    language=str(job.options.get("language") or "vi"),
                 )
             elif job.exercise == "taekwondo":
-                from taekwondo.analysis_service import analyze_taekwondo
+                from app.exercises.taekwondo.analysis_service import analyze_taekwondo
 
-                result = analyze_taekwondo(job.source_video_path, settings.upload_dir)
+                result = analyze_taekwondo(
+                    job.source_video_path,
+                    settings.upload_dir,
+                    language=str(job.options.get("language") or "vi"),
+                )
             else:
                 raise ValueError(f"Unsupported exercise: {job.exercise}")
 

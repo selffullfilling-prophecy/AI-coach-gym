@@ -3,16 +3,31 @@ export function backendUrl() {
 }
 
 export async function proxyBackendJson(path: string, init: RequestInit) {
-  const response = await fetch(`${backendUrl()}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init.headers || {}),
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${backendUrl()}${path}`, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(init.headers || {}),
+      },
+    });
+  } catch {
+    return Response.json(
+      {
+        error: "Không kết nối được backend API. Hãy chạy FastAPI ở " + backendUrl() + ".",
+      },
+      { status: 503 },
+    );
+  }
 
   const text = await response.text();
-  const data = text ? JSON.parse(text) : {};
+  let data: Record<string, unknown> = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = { error: text || "Backend returned a non-JSON response." };
+  }
 
   if (!response.ok) {
     return Response.json(

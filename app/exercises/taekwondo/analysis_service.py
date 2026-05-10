@@ -15,11 +15,11 @@ from .pose_utils import PoseEstimator
 from .video_processor import compare_angles, get_video_metadata, process_video, recommend_target_frames
 
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parents[3]
 APP_DIR = Path(__file__).resolve().parent
 TEMPLATE_VIDEO_PATH = BASE_DIR / "data" / "templates" / "video_vo_su.mp4"
 CACHE_VERSION = "v9"
-CACHE_DIR = APP_DIR / "cache" / CACHE_VERSION
+CACHE_DIR = BASE_DIR / "data" / "processed" / "taekwondo" / CACHE_VERSION
 TEMPLATE_CACHE_DIR = CACHE_DIR / "template"
 TEMPLATE_CSV_PATH = TEMPLATE_CACHE_DIR / f"{TEMPLATE_VIDEO_PATH.stem}_pose.csv"
 TEMPLATE_FRAME_MAP_PATH = TEMPLATE_CACHE_DIR / f"{TEMPLATE_VIDEO_PATH.stem}_frames.npy"
@@ -27,6 +27,35 @@ ANALYSIS_DIR = Path("analysis") / "taekwondo"
 DEFAULT_TARGET_PCT = 25
 STUDENT_MAX_ANALYSIS_FPS = 12.0
 MIN_STUDENT_ANALYSIS_FRAMES = 240
+
+TAEKWONDO_COPY = {
+    "vi": {
+        "missing_video": "Không tìm thấy video học viên: {path}",
+        "pose_invalid": "Không trích xuất được dữ liệu pose hợp lệ từ video.",
+        "compare_invalid": "Không đủ dữ liệu để so sánh động tác Taekwondo.",
+        "no_joint_metrics": "Không có chỉ số khớp để dựng khoảnh khắc so sánh.",
+        "moment_label": "Khoảnh khắc {order}",
+        "summary_high": "Bài quyền nhìn chung bám khá sát video mẫu.",
+        "summary_medium": "Bài tập đã có khung kỹ thuật ổn, nhưng vẫn còn vài pha lệch rõ.",
+        "summary_low": "Động tác hiện còn lệch đáng kể so với video mẫu.",
+        "focus_joints": "Cần ưu tiên chỉnh các vùng {joints} để giảm độ lệch tổng thể.",
+        "focus_general": "Cần ưu tiên giữ nhịp và biên độ ổn định hơn ở toàn bài.",
+        "summary_format": "{opening} Độ tương đồng tổng thể hiện là {similarity:.1f}% với JS trung bình {js:.4f}. {focus}",
+    },
+    "en": {
+        "missing_video": "Student video not found: {path}",
+        "pose_invalid": "Could not extract valid pose data from the video.",
+        "compare_invalid": "Not enough data to compare the Taekwondo movement.",
+        "no_joint_metrics": "No joint metrics are available to render comparison moments.",
+        "moment_label": "Moment {order}",
+        "summary_high": "Overall, the form stays close to the sample video.",
+        "summary_medium": "The movement has a solid technical base, but several phases still drift noticeably.",
+        "summary_low": "The movement still differs significantly from the sample video.",
+        "focus_joints": "Prioritize correcting {joints} to reduce the overall deviation.",
+        "focus_general": "Prioritize steadier rhythm and range of motion across the full sequence.",
+        "summary_format": "{opening} Overall similarity is {similarity:.1f}% with an average JS distance of {js:.4f}. {focus}",
+    },
+}
 
 
 def taekwondo_template_cache_exists() -> bool:
@@ -81,16 +110,19 @@ def prepare_taekwondo_template_cache(force: bool = False) -> dict:
     }
 
 
-def analyze_taekwondo(student_video_path: str | Path, upload_root: str | Path) -> dict:
+def analyze_taekwondo(student_video_path: str | Path, upload_root: str | Path, language: str = "vi") -> dict:
+    language = _normalize_language(language)
+    copy = TAEKWONDO_COPY[language]
     total_started = perf_counter()
     upload_root = Path(upload_root).resolve()
     upload_root.mkdir(parents=True, exist_ok=True)
     student_video_path = Path(student_video_path)
     if not student_video_path.exists():
         return {
-            "error": f"Không tìm thấy video học viên: {student_video_path}",
+            "error": copy["missing_video"].format(path=student_video_path),
             "exercise": "taekwondo",
             "exercise_label": "Taekwondo",
+            "language": language,
         }
 
     cache_started = perf_counter()
@@ -139,22 +171,23 @@ def analyze_taekwondo(student_video_path: str | Path, upload_root: str | Path) -
         df_s = _load_csv(sample_artifacts["csv_path"])
         df_p = _load_csv(practice_csv_path)
         if df_s.empty or df_p.empty:
-            raise ValueError("Không trích xuất được dữ liệu pose hợp lệ từ video.")
+            raise ValueError(copy["pose_invalid"])
 
         metrics, df_s_res, df_p_res = compare_angles(df_s, df_p)
         if not metrics or df_s_res.empty or df_p_res.empty:
-            raise ValueError("Không đủ dữ liệu để so sánh động tác Taekwondo.")
+            raise ValueError(copy["compare_invalid"])
 
         compare_seconds = perf_counter() - compare_started
         avg_js_distance = float(np.mean([item["JS_Distance"] for item in metrics.values()]))
         overall_similarity_pct = float(np.clip((1.0 - avg_js_distance) * 100.0, 0.0, 100.0))
         top_joints = _top_joints(metrics)
-        summary = _build_summary(overall_similarity_pct, avg_js_distance, top_joints)
+        summary = _build_summary(overall_similarity_pct, avg_js_distance, top_joints, language)
 
         snapshot_path = run_dir / "snapshot.pkl"
         snapshot_payload = {
             "exercise": "taekwondo",
             "exercise_label": "Taekwondo",
+            "language": language,
             "created_at": datetime.now().isoformat(timespec="seconds"),
             "run_id": run_id,
             "run_dir": str(run_dir),
@@ -179,6 +212,7 @@ def analyze_taekwondo(student_video_path: str | Path, upload_root: str | Path) -
             snapshot_path=snapshot_path,
             upload_root=upload_root,
             target_pct=DEFAULT_TARGET_PCT,
+            language=language,
         )
         render_seconds = perf_counter() - render_started
         total_seconds = perf_counter() - total_started
@@ -187,6 +221,7 @@ def analyze_taekwondo(student_video_path: str | Path, upload_root: str | Path) -
             "error": None,
             "exercise": "taekwondo",
             "exercise_label": "Taekwondo",
+            "language": language,
             "overall_similarity_pct": round(overall_similarity_pct, 1),
             "avg_js_distance": round(avg_js_distance, 4),
             "summary": summary,
@@ -215,13 +250,14 @@ def analyze_taekwondo(student_video_path: str | Path, upload_root: str | Path) -
                 ]
             ),
         }
-        result["coach_feedback"] = generate_taekwondo_coach_feedback(result)
+        result["coach_feedback"] = generate_taekwondo_coach_feedback(result, language=language)
         return result
     except Exception as exc:
         return {
             "error": str(exc),
             "exercise": "taekwondo",
             "exercise_label": "Taekwondo",
+            "language": language,
             "artifact_relpaths": _unique_relpaths(
                 [
                     _safe_relative_path(practice_csv_path, upload_root),
@@ -240,10 +276,12 @@ def render_taekwondo_moments(
     snapshot_path: str | Path,
     upload_root: str | Path,
     target_pct: int,
+    language: str | None = None,
 ) -> dict:
     upload_root = Path(upload_root).resolve()
     resolved_snapshot_path = _resolve_snapshot_path(snapshot_path, upload_root)
     snapshot = _load_snapshot(resolved_snapshot_path)
+    language = _normalize_language(language or snapshot.get("language") or "vi")
     df_s_res = snapshot["df_s_res"]
     df_p_res = snapshot["df_p_res"]
     metrics = snapshot["metrics"]
@@ -260,6 +298,7 @@ def render_taekwondo_moments(
         upload_root=upload_root,
         run_dir=run_dir,
         target_pct=target_pct,
+        language=language,
     )
     return {
         "target_pct": int(target_pct),
@@ -280,10 +319,12 @@ def _moment_results_for_target(
     upload_root: Path,
     run_dir: Path,
     target_pct: int,
+    language: str,
 ) -> tuple[list[dict], list[str]]:
+    copy = TAEKWONDO_COPY[_normalize_language(language)]
     joint_cols = list(metrics.keys())
     if not joint_cols:
-        raise ValueError("Không có chỉ số khớp để dựng khoảnh khắc so sánh.")
+        raise ValueError(copy["no_joint_metrics"])
 
     overall_errors = _overall_errors(df_s_res, df_p_res, joint_cols)
     segment_indices = _select_segment_indices(overall_errors, target_pct)
@@ -323,7 +364,7 @@ def _moment_results_for_target(
         artifact_relpaths.extend([sample_rel, practice_rel])
         moment_results.append(
             {
-                "label": f"Khoảnh khắc {order}",
+                "label": copy["moment_label"].format(order=order),
                 "synced_frame_idx": int(synced_idx),
                 "overall_error_pct": round(float(overall_errors[synced_idx]) * 100.0, 1),
                 "sample_source_frame": sample_source_idx,
@@ -348,24 +389,36 @@ def _top_joints(metrics: dict, limit: int = 3) -> list[dict]:
     return ranked[:limit]
 
 
-def _build_summary(overall_similarity_pct: float, avg_js_distance: float, top_joints: list[dict]) -> str:
+def _build_summary(
+    overall_similarity_pct: float,
+    avg_js_distance: float,
+    top_joints: list[dict],
+    language: str = "vi",
+) -> str:
+    copy = TAEKWONDO_COPY[_normalize_language(language)]
     if overall_similarity_pct >= 85:
-        opening = "Bài quyền nhìn chung bám khá sát video mẫu."
+        opening = copy["summary_high"]
     elif overall_similarity_pct >= 70:
-        opening = "Bài tập đã có khung kỹ thuật ổn, nhưng vẫn còn vài pha lệch rõ."
+        opening = copy["summary_medium"]
     else:
-        opening = "Động tác hiện còn lệch đáng kể so với video mẫu."
+        opening = copy["summary_low"]
 
     if top_joints:
         joint_names = ", ".join(item["joint"] for item in top_joints[:2])
-        focus = f"Cần ưu tiên chỉnh các vùng {joint_names} để giảm độ lệch tổng thể."
+        focus = copy["focus_joints"].format(joints=joint_names)
     else:
-        focus = "Cần ưu tiên giữ nhịp và biên độ ổn định hơn ở toàn bài."
+        focus = copy["focus_general"]
 
-    return (
-        f"{opening} Độ tương đồng tổng thể hiện là {overall_similarity_pct:.1f}% "
-        f"với JS trung bình {avg_js_distance:.4f}. {focus}"
+    return copy["summary_format"].format(
+        opening=opening,
+        similarity=overall_similarity_pct,
+        js=avg_js_distance,
+        focus=focus,
     )
+
+
+def _normalize_language(language: str | None) -> str:
+    return "en" if str(language or "").lower().startswith("en") else "vi"
 
 
 def _overall_errors(df_s_res: pd.DataFrame, df_p_res: pd.DataFrame, joint_cols: list[str]) -> np.ndarray:

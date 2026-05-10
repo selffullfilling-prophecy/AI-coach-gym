@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from push_up.analysis_service import TEMPLATE_SOURCE, analyze_pushup, prepare_template_cache
-from push_up.processor import VideoProcessor
+from app.exercises.push_up.analysis_service import TEMPLATE_SOURCE, analyze_pushup, prepare_template_cache
+from app.exercises.push_up.processor import VideoProcessor
 
 
 VIDEO_EXTENSIONS = {".mp4", ".mov", ".m4v", ".avi", ".webm"}

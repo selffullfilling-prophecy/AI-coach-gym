@@ -9,19 +9,21 @@ import sys
 import os
 import logging
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "taekwondo"))
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE not in sys.path:
+    sys.path.insert(0, BASE)
 
 import numpy as np
 import pandas as pd
-from video_processor import compare_angles, get_video_metadata, process_video, recommend_target_frames
+from app.exercises.taekwondo.video_processor import compare_angles, get_video_metadata, process_video, recommend_target_frames
 
 # ── Paths ───────────────────────────────────────────────────────────────────
-BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TEMPLATE_CSV = os.path.join(BASE, "taekwondo", "cache", "v9", "template", "video_vo_su_pose.csv")
-TEMPLATE_FRAME_MAP = os.path.join(BASE, "taekwondo", "cache", "v9", "template", "video_vo_su_frames.npy")
+TAEKWONDO_CACHE = os.path.join(BASE, "data", "processed", "taekwondo", "v9")
+TEMPLATE_CSV = os.path.join(TAEKWONDO_CACHE, "template", "video_vo_su_pose.csv")
+TEMPLATE_FRAME_MAP = os.path.join(TAEKWONDO_CACHE, "template", "video_vo_su_frames.npy")
 PRACTICE_VIDEO = os.path.join(BASE, "data", "tests", "video_mon_sinh.mp4")
-PRACTICE_CSV = os.path.join(BASE, "taekwondo", "cache", "v9", "practice_test", "pose.csv")
-PRACTICE_FRAME_MAP = os.path.join(BASE, "taekwondo", "cache", "v9", "practice_test", "frames.npy")
+PRACTICE_CSV = os.path.join(TAEKWONDO_CACHE, "practice_test", "pose.csv")
+PRACTICE_FRAME_MAP = os.path.join(TAEKWONDO_CACHE, "practice_test", "frames.npy")
 LOG_FILE = os.path.join(os.path.dirname(__file__), "debug_overall_analysis.log")
 
 PRACTICE_MAX_ANALYSIS_FPS = 12.0

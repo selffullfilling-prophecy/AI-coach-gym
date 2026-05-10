@@ -24,6 +24,7 @@ async def start_analysis(
     template_id: str | None = Form(None),
     save_artifacts: bool = Form(True),
     enable_vlm_feedback: bool = Form(False),
+    language: str = Form("vi"),
 ) -> AnalysisStartResponse:
     settings = get_settings()
     exercise_slug = exercise.strip().lower()
@@ -45,6 +46,7 @@ async def start_analysis(
             "template_id": template_id,
             "save_artifacts": save_artifacts,
             "enable_vlm_feedback": enable_vlm_feedback,
+            "language": language,
         },
     )
     background_tasks.add_task(job_store.run, job.job_id)

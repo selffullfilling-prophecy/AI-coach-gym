@@ -3,16 +3,15 @@ import sys
 import os
 import time
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "taekwondo"))
-
-from video_processor import get_video_metadata, process_video, recommend_target_frames
-from pose_utils import PoseEstimator
-from pathlib import Path
-
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE not in sys.path:
+    sys.path.insert(0, BASE)
+
+from app.exercises.taekwondo.video_processor import get_video_metadata, process_video, recommend_target_frames
+
 TEMPLATE = os.path.join(BASE, "data", "templates", "video_vo_su.mp4")
 PRACTICE = os.path.join(BASE, "data", "tests", "video_mon_sinh.mp4")
-CACHE = os.path.join(BASE, "taekwondo", "cache", "v9")
+CACHE = os.path.join(BASE, "data", "processed", "taekwondo", "v9")
 
 # Verify model
 print(f"Default model: pose_landmarker_full.task")

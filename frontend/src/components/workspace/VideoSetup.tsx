@@ -1,4 +1,5 @@
-import React, { useRef } from "react";
+import React, { useMemo, useRef } from "react";
+import { useLanguage } from "@/lib/i18n";
 
 type VideoSetupProps = {
   exerciseType: "pushup" | "taekwondo";
@@ -9,6 +10,11 @@ type VideoSetupProps = {
   startAnalysis: () => void;
 };
 
+const sampleVideos = {
+  pushup: "/push_up_template.mp4",
+  taekwondo: "/video_vo_su.mp4",
+};
+
 export function VideoSetup({
   exerciseType,
   file,
@@ -17,67 +23,82 @@ export function VideoSetup({
   isUploading,
   startAnalysis,
 }: VideoSetupProps) {
+  const { t } = useLanguage();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewUrl = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file]);
+  const title = exerciseType === "pushup" ? t.analyze.pushupTitle : t.analyze.taekwondoTitle;
+  const description = exerciseType === "pushup" ? t.analyze.pushupDescription : t.analyze.taekwondoDescription;
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      setFile(e.target.files[0]);
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    if (event.target.files?.[0]) {
+      setFile(event.target.files[0]);
     }
   };
 
   return (
-    <>
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Mentor Video Card */}
-        <div className="glass-panel p-6 rounded-xl border border-white/10 flex flex-col gap-4">
-          <div className="flex justify-between items-start">
+    <section className="space-y-6">
+      <div className="rounded-3xl border border-outline-variant bg-white p-6 shadow-sm">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <span className="text-sm font-semibold text-primary">{title}</span>
+            <h2 className="mt-2 text-2xl font-bold text-on-surface">{t.analyze.prepareVideo}</h2>
+            <p className="mt-2 max-w-2xl text-on-surface-variant">{description}</p>
+          </div>
+          <button
+            type="button"
+            onClick={startAnalysis}
+            disabled={!file || isProcessing || isUploading}
+            className={`rounded-xl px-6 py-3 font-semibold ${
+              file && !isProcessing && !isUploading
+                ? "bg-primary text-primary-foreground hover:bg-primary-fixed"
+                : "cursor-not-allowed bg-surface-container text-on-surface-variant"
+            }`}
+          >
+            {isProcessing || isUploading ? t.analyze.processing : t.analyze.analyzeVideo}
+          </button>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-3xl border border-outline-variant bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold">Video mẫu</h2>
-              <p className="text-sm text-on-surface-variant mt-1">Video chuẩn của huấn luyện viên</p>
+              <h3 className="text-lg font-bold">{t.analyze.sampleVideo}</h3>
+              <p className="mt-1 text-sm text-on-surface-variant">{t.analyze.sampleDescription}</p>
             </div>
-            <span className="bg-primary/20 text-primary px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
-              Mẫu cố định
+            <span className="rounded-full bg-primary-container px-3 py-1 text-sm font-semibold text-on-primary-container">
+              {t.analyze.fixedSample}
             </span>
           </div>
-          <div className="aspect-[16/9] bg-black rounded-lg overflow-hidden relative shadow-lg">
-            <video
-              src={exerciseType === "pushup" ? "/push_up_template.mp4" : "/video_vo_su.mp4"}
-              controls
-              className="w-full h-full object-contain"
-            />
+          <div className="aspect-video overflow-hidden rounded-2xl bg-slate-950">
+            <video src={sampleVideos[exerciseType]} controls className="h-full w-full object-contain" />
           </div>
         </div>
 
-        {/* Student Video Card */}
-        <div className="glass-panel p-6 rounded-xl border border-white/10 flex flex-col gap-4">
-          <div className="flex justify-between items-start">
+        <div className="rounded-3xl border border-outline-variant bg-white p-5 shadow-sm">
+          <div className="mb-4 flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-xl font-bold">Video của bạn</h2>
-              <p className="text-sm text-on-surface-variant mt-1 truncate max-w-[250px]">
-                {file ? file.name : "MP4/MOV · thấy rõ toàn thân"}
+              <h3 className="text-lg font-bold">{t.analyze.yourVideo}</h3>
+              <p className="mt-1 text-sm text-on-surface-variant">
+                {file ? file.name : t.analyze.formats}
               </p>
             </div>
-            {file ? (
-              <span className="bg-secondary/20 text-secondary px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider flex items-center gap-1">
-                <span className="material-symbols-outlined text-[14px]">check_circle</span> Đã tải lên
-              </span>
-            ) : (
-              <span className="bg-surface-variant text-on-surface-variant px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
-                Chưa có video
-              </span>
-            )}
+            <span className={`rounded-full px-3 py-1 text-sm font-semibold ${file ? "bg-secondary-container text-on-secondary-container" : "bg-surface-container text-on-surface-variant"}`}>
+              {file ? t.analyze.selected : t.analyze.notSelected}
+            </span>
           </div>
 
           {!file ? (
-            <div
-              className="flex-1 min-h-[250px] flex flex-col items-center justify-center border-2 border-dashed border-white/20 rounded-lg p-6 bg-surface-container/30 cursor-pointer hover:bg-surface-container/50 hover:border-primary/50 transition-all group"
+            <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
+              className="flex min-h-[260px] w-full flex-col items-center justify-center rounded-2xl border-2 border-dashed border-outline bg-surface-container-low p-6 text-center hover:border-primary hover:bg-primary-container/40"
             >
-              <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-4 group-hover:bg-primary/20 transition-colors">
-                <span className="material-symbols-outlined text-3xl text-primary">cloud_upload</span>
-              </div>
-              <span className="font-bold text-lg mb-1">Tải video lên</span>
-              <span className="text-sm text-on-surface-variant text-center">Bấm để chọn hoặc kéo thả</span>
+              <span className="material-symbols-outlined text-5xl text-primary">cloud_upload</span>
+              <span className="mt-4 text-lg font-bold">{t.analyze.uploadVideo}</span>
+              <span className="mt-2 max-w-sm text-sm text-on-surface-variant">
+                {t.analyze.uploadHint}
+              </span>
               <input
                 type="file"
                 accept="video/mp4,video/webm,video/quicktime"
@@ -85,22 +106,21 @@ export function VideoSetup({
                 ref={fileInputRef}
                 onChange={handleFileChange}
               />
-            </div>
+            </button>
           ) : (
-            <div className="flex flex-col gap-4 h-full">
-              <div className="aspect-[16/9] bg-black rounded-lg overflow-hidden relative shadow-lg border border-white/5">
-                <video src={URL.createObjectURL(file)} controls className="w-full h-full object-contain" />
+            <div className="space-y-4">
+              <div className="aspect-video overflow-hidden rounded-2xl bg-slate-950">
+                <video src={previewUrl} controls className="h-full w-full object-contain" />
               </div>
-              <div className="flex justify-between items-center mt-auto">
-                <span className="text-sm text-on-surface-variant flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[16px] text-primary">shield_check</span>
-                  <span className="hidden sm:inline">Dữ liệu được xử lý an toàn</span>
-                </span>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-on-surface-variant">{t.analyze.privacy}</p>
                 <button
+                  type="button"
                   onClick={() => setFile(null)}
-                  className="text-sm text-primary font-bold hover:text-primary-dark transition-colors flex items-center gap-1 px-3 py-1.5 rounded-lg hover:bg-primary/10"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-outline-variant px-4 py-2 font-semibold text-on-surface hover:border-primary hover:text-primary"
                 >
-                  <span className="material-symbols-outlined text-[16px]">refresh</span> Đổi video
+                  <span className="material-symbols-outlined text-base">refresh</span>
+                  {t.analyze.changeVideo}
                 </button>
               </div>
             </div>
@@ -108,33 +128,14 @@ export function VideoSetup({
         </div>
       </div>
 
-      {/* Action Bar (Always visible) */}
-      <div className="glass-panel p-6 rounded-xl border border-white/10 flex flex-col sm:flex-row justify-between items-center gap-4 bg-gradient-to-r from-surface-container-high/50 to-transparent">
-        <div>
-          <h3 className="text-lg font-bold text-on-surface">
-            {file ? "Sẵn sàng phân tích video" : "Hãy tải video của bạn lên trước"}
-          </h3>
-          <p className="text-sm text-on-surface-variant mt-1">
-            {file
-              ? "Hệ thống sẽ so sánh video của bạn với video mẫu và chấm điểm."
-              : "Nút phân tích sẽ mở sau khi bạn upload video."}
-          </p>
-        </div>
-        <button
-          onClick={startAnalysis}
-          disabled={!file || isProcessing || isUploading}
-          className={`w-full sm:w-auto px-8 py-3.5 font-bold rounded-xl transition-all flex items-center justify-center gap-2 ${
-            file && !isProcessing && !isUploading
-              ? "bg-primary text-white hover:bg-primary-dark shadow-[0_0_20px_rgba(22,163,74,0.3)] hover:scale-105"
-              : "bg-surface-variant text-on-surface-variant cursor-not-allowed opacity-70"
-          }`}
-        >
-          <span className="material-symbols-outlined text-[20px]">
-            {isProcessing || isUploading ? "hourglass_empty" : "psychology"}
-          </span>
-          {isProcessing || isUploading ? "Đang xử lý..." : "Phân tích"}
-        </button>
+      <div className="grid gap-3 rounded-3xl border border-outline-variant bg-white p-5 text-sm text-on-surface-variant shadow-sm sm:grid-cols-2 lg:grid-cols-5">
+        {t.analyze.tips.map((tip) => (
+          <div key={tip} className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-base text-primary">check_circle</span>
+            <span>{tip}</span>
+          </div>
+        ))}
       </div>
-    </>
+    </section>
   );
 }
