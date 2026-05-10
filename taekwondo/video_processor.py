@@ -11,6 +11,62 @@ except ImportError:
     from pose_utils import PoseEstimator
 
 
+def get_video_metadata(video_path):
+    cap = cv2.VideoCapture(video_path)
+    try:
+        if not cap.isOpened():
+            raise ValueError(f"Unable to open video: {video_path}")
+
+        frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        if frame_count <= 0:
+            raise ValueError(f"Video has no readable frames: {video_path}")
+
+        fps = float(cap.get(cv2.CAP_PROP_FPS))
+        if fps <= 0:
+            fps = 30.0
+
+        width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+        height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        if width <= 0 or height <= 0:
+            raise ValueError(f"Video dimensions are invalid: {video_path}")
+
+        return {
+            "frame_count": frame_count,
+            "fps": fps,
+            "width": width,
+            "height": height,
+        }
+    finally:
+        cap.release()
+
+
+def recommend_target_frames(
+    source_total_frames,
+    fps,
+    *,
+    max_analysis_fps=12.0,
+    min_frames=240,
+):
+    if source_total_frames <= 0:
+        return 0
+    if fps <= 0 or max_analysis_fps <= 0 or fps <= max_analysis_fps:
+        return int(source_total_frames)
+
+    duration_seconds = float(source_total_frames) / float(fps)
+    target_frames = int(round(duration_seconds * float(max_analysis_fps)))
+    target_frames = max(int(min_frames), target_frames)
+    return min(int(source_total_frames), target_frames)
+
+
+def _resize_frame(frame, max_dim):
+    """Resize frame so the longest side <= max_dim, preserving aspect ratio."""
+    h, w = frame.shape[:2]
+    if max(h, w) <= max_dim:
+        return frame
+    scale = max_dim / max(h, w)
+    return cv2.resize(frame, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+
+
 def process_video(
     video_path,
     output_video_path,
@@ -18,34 +74,25 @@ def process_video(
     progress_callback=None,
     target_frames=None,
     output_frame_map_path=None,
+    max_frame_dim=480,
+    model_path=None,
 ):
-    estimator = PoseEstimator()
+    estimator = PoseEstimator(model_path=model_path)
     cap = cv2.VideoCapture(video_path)
     out = None
 
     try:
-        if not cap.isOpened():
-            raise ValueError(f"Unable to open video: {video_path}")
-
-        source_total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        if source_total_frames <= 0:
-            raise ValueError(f"Video has no readable frames: {video_path}")
-
-        fps = cap.get(cv2.CAP_PROP_FPS)
-        if fps <= 0:
-            fps = 30
-
-        width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
-        height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-        if width <= 0 or height <= 0:
-            raise ValueError(f"Video dimensions are invalid: {video_path}")
+        metadata = get_video_metadata(video_path)
+        source_total_frames = int(metadata["frame_count"])
+        fps = float(metadata["fps"])
+        width = int(metadata["width"])
+        height = int(metadata["height"])
 
         if target_frames and target_frames > 0:
             frame_indices = np.linspace(0, source_total_frames - 1, target_frames, dtype=int)
-            total_to_process = target_frames
         else:
             frame_indices = np.arange(source_total_frames, dtype=int)
-            total_to_process = source_total_frames
+        total_to_process = int(len(frame_indices))
 
         sequential_read = len(frame_indices) > 0 and np.all(frame_indices[1:] >= frame_indices[:-1])
 
@@ -63,19 +110,25 @@ def process_video(
             current_frame_idx = 0
 
             while selected_idx < len(frame_indices):
+                target_frame_idx = int(frame_indices[selected_idx])
+                while current_frame_idx < target_frame_idx:
+                    if not cap.grab():
+                        current_frame_idx = source_total_frames
+                        break
+                    current_frame_idx += 1
+
+                if current_frame_idx != target_frame_idx:
+                    break
+
                 ret, frame = cap.read()
                 if not ret:
                     break
 
-                target_frame_idx = int(frame_indices[selected_idx])
-                if current_frame_idx < target_frame_idx:
-                    current_frame_idx += 1
-                    continue
-
+                pose_frame = _resize_frame(frame, max_frame_dim) if max_frame_dim else frame
                 timestamp_ms = int(1000 * current_frame_idx / fps)
-                landmarks = estimator.get_landmarks(frame, timestamp_ms)
+                landmarks = estimator.get_landmarks(pose_frame, timestamp_ms)
                 processed_frame, angles = estimator.process_frame(
-                    frame,
+                    pose_frame,
                     landmarks,
                     draw_overlay=out is not None,
                 )
@@ -107,10 +160,11 @@ def process_video(
                 if not ret:
                     break
 
+                pose_frame = _resize_frame(frame, max_frame_dim) if max_frame_dim else frame
                 timestamp_ms = int(1000 * int(frame_idx) / fps)
-                landmarks = estimator.get_landmarks(frame, timestamp_ms)
+                landmarks = estimator.get_landmarks(pose_frame, timestamp_ms)
                 processed_frame, angles = estimator.process_frame(
-                    frame,
+                    pose_frame,
                     landmarks,
                     draw_overlay=out is not None,
                 )

@@ -824,7 +824,7 @@ class AnalysisState(rx.State):
             ):
                 self.tk_is_loading_moments = False
                 return None
-                self.tk_target_pct = int(result["target_pct"])
+            self.tk_target_pct = int(result["target_pct"])
             self.tk_moment_results = normalize_moment_artifact_urls(list(result["moment_results"]))
             self.tk_artifact_relpaths = []
             self.tk_is_loading_moments = False
